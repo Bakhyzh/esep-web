@@ -1,3 +1,4 @@
+import { useDataVersion } from '../lib/dataVersion'
 import { useSearchParams } from 'react-router'
 import { accountsApi, historyApi } from '../api/esep'
 import { useToken } from '../auth/useAuth'
@@ -15,6 +16,7 @@ const TYPE_LABEL: Record<string, string> = { TRANSFER: 'Transfer', DEPOSIT: 'Dep
 /** Filters live in the URL: reload, back button and shared links keep them. */
 export function HistoryPage() {
   const token = useToken()
+  const { version } = useDataVersion()
   const [params, setParams] = useSearchParams()
   const accountId = params.get('accountId') ?? ''
   const from = params.get('from') ?? ''
@@ -30,7 +32,7 @@ export function HistoryPage() {
           accountId: accountId ? Number(accountId) : undefined,
           from: from || undefined, to: to || undefined, page, size: PAGE_SIZE,
         }, signal),
-    [token, accountId, from, to, page, rangeInvalid])
+    [token, version, accountId, from, to, page, rangeInvalid])
 
   function update(changes: Record<string, string>) {
     const next = new URLSearchParams(params)
@@ -87,7 +89,7 @@ export function HistoryPage() {
                 </thead>
                 <tbody>
                   {data.content.map(op => (
-                    <tr key={op.entryId}>
+                    <tr key={op.entryId} data-direction={op.direction}>
                       <td>{formatDateTime(op.createdAt)}</td>
                       <td>
                         {TYPE_LABEL[op.type] ?? op.type}{' '}

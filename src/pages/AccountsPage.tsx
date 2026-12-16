@@ -1,10 +1,11 @@
+import { pendingState } from '../lib/pendingTransfer'
 import { RefreshCw } from 'lucide-react'
 import { m } from 'motion/react'
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { accountsApi } from '../api/esep'
 import type { Account } from '../api/types'
-import { useToken } from '../auth/useAuth'
+import { useAuth, useToken } from '../auth/useAuth'
 import { Alert } from '../components/Alert'
 import { EmptyIllustration, ErrorState, SectionHead, Skeleton } from '../components/States'
 import { useToast } from '../components/toast'
@@ -26,12 +27,14 @@ const order = (currency: string) => (CURRENCIES.indexOf(currency) + 1 || 99)
 
 export function AccountsPage() {
   const token = useToken()
+  const { user } = useAuth()
+  const pending = user && pendingState(user.id).item
   const toast = useToast()
   const navigate = useNavigate()
   const location = useLocation()
   const noMotion = useMotionDisabled()
   const { version } = useDataVersion()
-  const accounts = useApi(() => accountsApi.list(token), [token, version])
+  const accounts = useApi(signal => accountsApi.list(token, signal), [token, version])
   const [chosenCurrency, setCurrency] = useState('')
   const [sheet, setSheet] = useState<SheetState>(null)
   const [busy, setBusy] = useState(false)
@@ -86,10 +89,13 @@ export function AccountsPage() {
   return (
     <m.div className="dashboard" variants={cascade.container} initial={noMotion ? false : 'hidden'} animate="show">
       <div className="dash-main">
+        {pending && <Alert kind="info" title="Transfer awaiting confirmation">
+          <button className="secondary" onClick={() => transfer()}>Check transfer status</button>
+        </Alert>}
         <m.div {...reveal}>
           {accounts.loading && !accounts.data
             ? <div className="hero"><Skeleton className="title" /><Skeleton className="big" /></div>
-            : <BalanceHero currencies={currencies} currency={currency} account={selected} onCurrency={setCurrency} loaded={!accounts.error} />}
+            : <BalanceHero currencies={currencies} currency={currency} account={accounts.error ? undefined : selected} onCurrency={setCurrency} loaded={!accounts.error} />}
         </m.div>
 
         <m.section {...reveal} aria-labelledby="accounts-title">

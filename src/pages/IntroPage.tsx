@@ -2,6 +2,7 @@ import { ArrowRight, ArrowLeftRight, BookOpenCheck, ChartColumn, KeyRound, Shiel
 import { m, useInView, useScroll, useSpring } from 'motion/react'
 import { Fragment, useRef, type PointerEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import { demoRegistration } from '../auth/oidc'
 import { useAuth } from '../auth/useAuth'
 import { Logo } from '../components/Brand'
 import { motionDisabled, useMotionDisabled } from '../lib/motion'
@@ -18,20 +19,20 @@ const stagger = { hidden: {}, show: { transition: { staggerChildren: 0.1 } } }
 
 const FEATURES = [
   { icon: WalletCards, title: 'Multi-currency wallets', text: 'Open accounts in KZT, USD and EUR. Balances are never mixed across currencies.' },
-  { icon: ArrowLeftRight, title: 'Instant transfers', text: 'Send money to any account number in a few taps, with a clear confirmation step.' },
+  { icon: ArrowLeftRight, title: 'Instant transfers', text: 'Confirm a transfer between active accounts in the same currency.' },
   { icon: BookOpenCheck, title: 'Double-entry ledger', text: 'Every transfer is a debit and a credit that sum to zero. Money never appears or disappears.' },
   { icon: ChartColumn, title: 'Spending analytics', text: 'Daily, weekly and monthly spending, moving averages and your largest transfers.' },
   { icon: KeyRound, title: 'Idempotent by design', text: 'Each transfer carries an Idempotency-Key, so a retry after a network error never pays twice.' },
-  { icon: ShieldCheck, title: 'Secure sessions', text: 'JWT authentication, rate limiting and an audit trail of every operation.' },
+  { icon: ShieldCheck, title: 'Secure sessions', text: 'Signed access tokens, request limits and an account history you can review.' },
 ]
 
 const STEPS = [
-  { title: 'Create an account', text: 'Register with your email in under a minute.' },
+  { title: 'Sign in', text: demoRegistration ? 'Create a demo account or use your ESEP profile.' : 'Use your activated ESEP profile.' },
   { title: 'Open a wallet', text: 'Pick a currency and get your Esep card instantly.' },
   { title: 'Send and track', text: 'Transfer money and watch your spending in charts.' },
 ]
 
-const TICKER = ['Double-entry ledger', 'KZT · USD · EUR', 'Idempotent transfers', 'Spending analytics', 'Real-time notifications', 'JWT auth', 'Rate limiting']
+const TICKER = ['Double-entry ledger', 'KZT · USD · EUR', 'Idempotent transfers', 'Spending analytics', 'Transfer notifications', 'JWT auth', 'Rate limiting']
 
 /** Public landing page at "/": what Esep is, with links to sign in or register. */
 export function IntroPage() {
@@ -81,12 +82,13 @@ export function IntroPage() {
             </m.p>
             <m.div className="intro-ctas" variants={reveal}>
               <Link to={token ? '/accounts' : '/register'} className="button-link big">
-                {token ? 'Open dashboard' : 'Create free account'}<ArrowRight className="icon" aria-hidden="true" />
+                {token ? 'Open dashboard' : 'Get started'}<ArrowRight className="icon" aria-hidden="true" />
               </Link>
               {!token && <Link to="/login" className="button-link ghost big">I have an account</Link>}
             </m.div>
             <m.p className="intro-demo muted" variants={reveal}>
-              Try it: <code>alice@esep.dev</code> / <code>password123</code>
+              {demoRegistration ? 'Create a demo profile with a private test inbox or sign in with an existing account.'
+                : 'Use the private credentials supplied by your demo operator.'}
             </m.p>
           </m.div>
           <HeroCards noMotion={noMotion} />
@@ -101,8 +103,8 @@ export function IntroPage() {
         <Section id="stats" className="intro-stats" initial={initial}>
           <Stat value={3} label="currencies" suffix="" />
           <Stat value={2} label="ledger entries per transfer" suffix="" />
-          <Stat value={0} label="duplicate payments on retry" suffix="" />
-          <Stat value={100} label="of balances derived from the ledger" suffix="%" />
+          <Stat value={1} label="key per transfer" suffix="" />
+          <Stat value={4} label="decimal places" suffix="" />
         </Section>
 
         <section id="features" className="intro-section" aria-labelledby="features-title">
@@ -135,7 +137,7 @@ export function IntroPage() {
 
         <Section className="intro-final" initial={initial}>
           <m.h2 variants={reveal}>Ready to try Esep?</m.h2>
-          <m.p variants={reveal}>Create an account and make your first transfer in a minute.</m.p>
+          <m.p variants={reveal}>Sign in to explore your accounts and make a transfer.</m.p>
           <m.div className="intro-ctas" variants={reveal}>
             <Link to={token ? '/accounts' : '/register'} className="button-link big inverse">
               {token ? 'Open dashboard' : 'Get started'}<ArrowRight className="icon" aria-hidden="true" />

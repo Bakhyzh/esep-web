@@ -1,4 +1,5 @@
-import { request } from './client'
+import { isDecimal, toUnits } from '../lib/decimal'
+import { type ApiResponse, invalidResponse, request } from './client'
 import type {
   Account, MonthlyComparison, MovingAveragePoint, Notification, Operation, Page, Period,
   SpendingPoint, TokenResponse, TopTransaction, Transaction, UserResponse,
@@ -12,30 +13,76 @@ export const authApi = {
     request<TokenResponse>('/api/auth/login', { method: 'POST', body: { email, password } }).then(r => r.data),
   register: (email: string, password: string) =>
     request<UserResponse>('/api/auth/register', { method: 'POST', body: { email, password } }).then(r => r.data),
-  me: (token: string, signal?: AbortSignal) => request<UserResponse>('/api/auth/me', { token, signal }).then(r => r.data),
+  me: (token: string, signal?: AbortSignal) => request<UserResponse>('/api/auth/me', { token, signal })
+    .then(checked<UserResponse>(u => u.id > 0 && typeof u.email === 'string' && ['USER', 'ADMIN'].includes(u.role))),
+}
+
+function checked<T>(predicate: (value: T) => boolean) {
+  return (response: ApiResponse<T>) => {
+    if (!predicate(response.data)) throw invalidResponse(response.status)
+    return response.data
+  }
+}
+
+function listOf<T>(predicate: (row: T) => boolean) {
+  return checked<T[]>(data => Array.isArray(data) && data.every(row => row && predicate(row)))
+}
+
+const validTime = (s: string) => typeof s === 'string' && Number.isFinite(Date.parse(s))
+const count = (n: number) => Number.isSafeInteger(n) && n >= 0
+const validOperation = (op: Operation) => op?.entryId > 0 && op.transactionId > 0 && op.accountId > 0 &&
+  ['DEBIT', 'CREDIT'].includes(op.direction) && ['DEPOSIT', 'TRANSFER', 'WITHDRAWAL'].includes(op.type) &&
+  (op.type === 'DEPOSIT' || (op.counterpartyAccountId ?? 0) > 0) && isDecimal(op.amount) &&
+  /^[A-Z]{3}$/.test(op.currency) && validTime(op.createdAt)
+
+function validAccount(account: Account) {
+  return account?.id > 0 && account.userId > 0 && isDecimal(account.balance) &&
+    ['ACTIVE', 'CLOSED'].includes(account.status) && /^[A-Z]{3}$/.test(account.currency)
 }
 
 export const accountsApi = {
-  list: (token: string, signal?: AbortSignal) => request<Account[]>('/api/accounts', { token, signal }).then(r => r.data),
+  list: (token: string, signal?: AbortSignal) => request<Account[]>('/api/accounts', { token, signal }).then(listOf(validAccount)),
   create: (token: string, currency: string) =>
-    request<Account>('/api/accounts', { method: 'POST', token, body: { currency } }).then(r => r.data),
+    request<Account>('/api/accounts', { method: 'POST', token, body: { currency } }).then(checked(validAccount)),
   close: (token: string, id: number) =>
-    request<Account>(`/api/accounts/${id}/close`, { method: 'POST', token }).then(r => r.data),
+    request<Account>(`/api/accounts/${id}/close`, { method: 'POST', token }).then(checked(validAccount)),
 }
 
 export interface TransferResult { transaction: Transaction; replayed: boolean }
 
+export interface TransferDraft { fromAccountId: number; toAccountId: number; amount: string }
+
+function verified(tx: Transaction, draft: TransferDraft, status: number): Transaction {
+  const matches = (direction: 'DEBIT' | 'CREDIT', id: number) =>
+    tx.entries.some(e => e?.direction === direction && e.accountId === id &&
+      isDecimal(e.amount) && toUnits(e.amount) === toUnits(draft.amount))
+  if (!(tx?.id > 0) || tx.type !== 'TRANSFER' || tx.status !== 'COMPLETED' ||
+      !Array.isArray(tx.entries) || tx.entries.length !== 2 ||
+      !matches('DEBIT', draft.fromAccountId) || !matches('CREDIT', draft.toAccountId)) {
+    throw invalidResponse(status)
+  }
+  return tx
+}
+
 export const transfersApi = {
+  lookup: async (token: string, key: string, draft: TransferDraft, signal?: AbortSignal) => {
+    const { data, status } = await request<Transaction | null>('/api/transactions/by-key', {
+      token, signal, headers: { 'Idempotency-Key': key }, allowNoContent: true,
+    })
+    return data === null ? null : verified(data, draft, status)
+  },
   /** amount is a decimal string: money never goes through a JS float on the way to the server. */
   transfer: async (token: string, idempotencyKey: string, fromAccountId: number, toAccountId: number,
                    amount: string): Promise<TransferResult> => {
     const response = await request<Transaction>('/api/transfers', {
       method: 'POST',
+      signal: AbortSignal.timeout(20_000),
       token,
       headers: { 'Idempotency-Key': idempotencyKey },
       body: { fromAccountId, toAccountId, amount },
     })
-    return { transaction: response.data, replayed: response.headers.get('Idempotent-Replayed') === 'true' }
+    const transaction = verified(response.data, { fromAccountId, toAccountId, amount }, response.status)
+    return { transaction, replayed: response.headers.get('Idempotent-Replayed') === 'true' }
   },
 }
 
@@ -45,7 +92,8 @@ export const historyApi = {
   list: (token: string, q: HistoryQuery, signal?: AbortSignal) =>
     request<Page<Operation>>('/api/transactions', {
       token, signal, query: { ...q, zone: BROWSER_ZONE },
-    }).then(r => r.data),
+    }).then(checked<Page<Operation>>(p => Array.isArray(p.content) && p.content.every(validOperation) &&
+      count(p.page) && count(p.size) && p.size > 0 && count(p.totalElements) && count(p.totalPages))),
 }
 
 export interface ReportQuery { currency: string; from?: string; to?: string }
@@ -53,19 +101,21 @@ export interface ReportQuery { currency: string; from?: string; to?: string }
 export const analyticsApi = {
   spending: (token: string, q: ReportQuery, period: Period, signal?: AbortSignal) =>
     request<SpendingPoint[]>('/api/analytics/spending', { token, signal, query: { ...q, period, zone: BROWSER_ZONE } })
-      .then(r => r.data),
+      .then(listOf<SpendingPoint>(p => validTime(p.periodStart) && isDecimal(p.total) && count(p.operations))),
   top: (token: string, q: ReportQuery, limit: number, signal?: AbortSignal) =>
     request<TopTransaction[]>('/api/analytics/top-transactions', { token, signal, query: { ...q, limit, zone: BROWSER_ZONE } })
-      .then(r => r.data),
+      .then(listOf<TopTransaction>(t => t.rank > 0 && t.transactionId > 0 && t.toAccountId > 0 &&
+        isDecimal(t.amount) && validTime(t.createdAt))),
   movingAverage: (token: string, q: ReportQuery, window: number, signal?: AbortSignal) =>
     request<MovingAveragePoint[]>('/api/analytics/moving-average', { token, signal, query: { ...q, window, zone: BROWSER_ZONE } })
-      .then(r => r.data),
+      .then(listOf<MovingAveragePoint>(p => validTime(p.day) && isDecimal(p.total) && isDecimal(p.movingAverage))),
   monthly: (token: string, currency: string, months: number, signal?: AbortSignal) =>
     request<MonthlyComparison[]>('/api/analytics/monthly-comparison', { token, signal, query: { currency, months, zone: BROWSER_ZONE } })
-      .then(r => r.data),
+      .then(listOf<MonthlyComparison>(p => validTime(p.month) && isDecimal(p.total) &&
+        [p.previousTotal, p.change, p.changePercent].every(v => v === null || isDecimal(v)))),
 }
 
 export const notificationsApi = {
   latest: (token: string, limit = 5, signal?: AbortSignal) =>
-    request<Notification[]>('/api/notifications', { token, signal, query: { limit } }).then(r => r.data),
+    request<Notification[]>('/api/notifications', { token, signal, query: { limit } }).then(listOf<Notification>(n => n.id > 0 && typeof n.message === 'string' && validTime(n.createdAt))),
 }

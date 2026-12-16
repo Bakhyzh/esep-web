@@ -16,7 +16,7 @@ const MESSAGES: Record<string, string> = {
   UNSUPPORTED_CURRENCY: 'This currency is not supported.',
   SYSTEM_ACCOUNT_OPERATION: 'This account cannot be used for transfers.',
   INVALID_AMOUNT: 'Enter a positive amount with up to 4 decimals.',
-  IDEMPOTENCY_KEY_REUSED: 'This request conflicts with an earlier one. Please start a new transfer.',
+  IDEMPOTENCY_KEY_REUSED: 'The key belongs to another request. Check your history before continuing.',
   CONCURRENT_MODIFICATION: 'The account was busy. Please try again.',
   RESOURCE_NOT_FOUND: 'Not found. Check the account number.',
   VALIDATION_FAILED: 'Please fix the highlighted fields.',

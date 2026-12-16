@@ -1,3 +1,4 @@
+import { isDecimal } from '../lib/decimal'
 import type { ProblemDetail } from './types'
 
 export const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:8081').replace(/\/$/, '')
@@ -18,16 +19,19 @@ export class ApiError extends Error {
 
   /** Worth retrying with the SAME idempotency key: the server may or may not have done the work. */
   get isRetryable(): boolean {
-    return this.status === 0 || this.status >= 500 || this.code === 'CONCURRENT_MODIFICATION'
+    return this.status === 0 || this.code === 'INVALID_RESPONSE' || this.status === 408 || this.status === 429 || this.status >= 500 || this.code === 'CONCURRENT_MODIFICATION'
   }
 }
 
 export function toApiError(status: number, body: ProblemDetail | null): ApiError {
   const fieldErrors: Record<string, string> = {}
-  for (const error of body?.errors ?? []) {
+  for (const error of Array.isArray(body?.errors) ? body.errors : []) {
+    if (typeof error?.field !== 'string' || typeof error.message !== 'string') continue
     fieldErrors[error.field] ??= error.message   // first message per field is enough for a form
   }
-  return new ApiError(status, body?.code ?? 'UNKNOWN', body?.detail ?? body?.title ?? `HTTP ${status}`, fieldErrors)
+  const message = typeof body?.detail === 'string' ? body.detail : body?.title
+  return new ApiError(status, typeof body?.code === 'string' ? body.code : 'UNKNOWN',
+    typeof message === 'string' ? message : 'HTTP ' + status, fieldErrors)
 }
 
 let accessTokenProvider: (() => Promise<string>) | null = null
@@ -48,6 +52,7 @@ export interface RequestOptions {
   body?: unknown
   query?: Record<string, string | number | undefined | null>
   headers?: Record<string, string>
+  allowNoContent?: boolean
   signal?: AbortSignal
 }
 
@@ -83,21 +88,38 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     throw new ApiError(0, 'NETWORK_ERROR', 'Cannot reach the server')
   }
 
-  const text = await response.text()
-  const json = text ? safeParse(text) : null
-  if (!response.ok) {
-    if (response.status === 401 && options.token) {
-      unauthorizedHandler?.()
-    }
-    throw toApiError(response.status, json as ProblemDetail | null)
+  if (response.status === 401 && options.token) unauthorizedHandler?.()
+  if (options.allowNoContent && response.status === 204) {
+    return { data: null as T, status: response.status, headers: response.headers }
   }
+  let json: unknown
+  try {
+    json = JSON.parse(await response.text(), response.ok ? exactValues : undefined)
+    if (!json || typeof json !== 'object') throw new Error()
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error
+    if (!response.ok) throw toApiError(response.status, null)
+    throw invalidResponse(response.status)
+  }
+  if (!response.ok) throw toApiError(response.status, json as ProblemDetail)
   return { data: json as T, status: response.status, headers: response.headers }
 }
 
-function safeParse(text: string): unknown {
-  try {
-    return JSON.parse(text)
-  } catch {
-    return null
+export const invalidResponse = (status: number) =>
+  new ApiError(status, 'INVALID_RESPONSE', 'Cannot verify the server response. Check the operation status.')
+
+const decimals = new Set(['balance', 'amount', 'total', 'previousTotal', 'movingAverage', 'change', 'changePercent'])
+
+// Legacy numeric JSON is safe only when the parser supplies the original source token.
+function exactValues(key: string, value: unknown, context?: { source?: string }): unknown {
+  if (decimals.has(key)) {
+    if (value === null && ['change', 'changePercent', 'previousTotal'].includes(key)) return null
+    const exact = typeof value === 'number' ? context?.source : value
+    if (!isDecimal(exact)) throw new Error('Invalid decimal')
+    return exact
   }
+  if ((key === 'id' || key.endsWith('Id')) && value !== null && !Number.isSafeInteger(value)) {
+    throw new Error('Invalid identifier')
+  }
+  return value
 }

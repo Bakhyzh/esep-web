@@ -57,6 +57,9 @@ button.card-front:focus-visible { outline: 2px solid var(--text); outline-offset
   position: relative; font-size: clamp(1.5rem, 6.5vw, 1.875rem); font-weight: 800; letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+.bank-card .balance[data-long="true"] {
+  font-size: 1.125rem; white-space: normal; overflow-wrap: anywhere; line-height: 1.25;
+}
 .card-foot { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.75rem; }
 .card-number { letter-spacing: 0.14em; font-variant-numeric: tabular-nums; }
 .card-status {

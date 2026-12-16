@@ -1,3 +1,5 @@
+import { toUnits, unitsToDecimal } from './decimal'
+import type { Decimal } from '../api/types'
 import { useEffectEvent, useLayoutEffect, useRef } from 'react'
 import { motionDisabled } from './motion'
 
@@ -41,5 +43,31 @@ export function useCountUp<T extends HTMLElement>(value: number, format: (value:
     return () => { cancelAnimationFrame(frame); element.textContent = show(value) }
   }, [value])
 
+  return ref
+}
+
+/** Interpolate only the animation progress as a float, keep the amount in exact units. */
+export function useBalance<T extends HTMLElement>(value: Decimal, format: (value: Decimal) => string) {
+  const ref = useRef<T>(null)
+  const shown = useRef(0n)
+  const show = useEffectEvent((units: bigint) => format(unitsToDecimal(units)))
+
+  useLayoutEffect(() => {
+    const element = ref.current
+    if (!element) return
+    const start = performance.now()
+    const from = shown.current
+    const target = toUnits(value)
+    let frame = 0
+    const tick = (now: number) => {
+      const t = Math.min(1, Math.max(0, (now - start) / DURATION))
+      const progress = BigInt(Math.round((1 - (1 - t) ** 3) * 10000))
+      shown.current = from + (target - from) * progress / 10000n
+      element.textContent = show(shown.current)
+      if (t < 1) frame = requestAnimationFrame(tick)
+    }
+    tick(motionDisabled() || from === target ? start + DURATION : start)
+    return () => cancelAnimationFrame(frame)
+  }, [value])
   return ref
 }

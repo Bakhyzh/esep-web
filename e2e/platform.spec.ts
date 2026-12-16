@@ -10,7 +10,7 @@ test('real PKCE first login and microservices account, transfer, notification an
   const gateway = process.env.ESEP_GATEWAY_URL!
   await page.goto('/#/login')
   await page.getByRole('button', { name: 'Continue to sign in' }).click()
-  await expect(page).toHaveURL(/localhost:8180/)
+  await expect(page).toHaveURL(url => url.origin === (process.env.ESEP_TEST_ISSUER_ORIGIN ?? 'http://localhost:8180'))
   const authorize = new URL(page.url()).searchParams
   expect(authorize.get('response_type')).toBe('code')
   expect(authorize.get('code_challenge_method')).toBe('S256')
@@ -51,6 +51,9 @@ test('real PKCE first login and microservices account, transfer, notification an
   expect((await transferred).status()).toBe(201)
   await expect(page.getByRole('heading', { name: 'Transfer completed' })).toBeVisible()
   await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await expect(page.locator('.hero-amount')).toContainText(/87[.,]6544/)
+  await page.getByRole('link', { name: 'History', exact: true }).first().click()
+  await expect(page.getByText(/12[.,]3456/).first()).toBeVisible()
   // Allow eventual projections to catch up without replacing them with mocks.
   await expect.poll(async () => {
     await page.getByRole('button', { name: 'Notifications', exact: true }).click()
@@ -70,6 +73,39 @@ test('real PKCE first login and microservices account, transfer, notification an
   }, { timeout: 20_000 }).toBe(true)
   await spending.getByText('Show as table', { exact: true }).click()
   await expect(spending.getByRole('cell', { name: /12[.,]3456/ })).toBeVisible()
+  // Lose the real response after the server commits. Never synthesize a success.
+  await page.goto('/#/accounts')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.locator('.hero-amount')).toContainText(/87[.,]6544/)
+  await page.getByRole('link', { name: 'Transfer', exact: true }).first().click()
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await page.getByLabel('To account number').fill(process.env.ESEP_RECIPIENT_ACCOUNT_ID!)
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await page.getByLabel('Amount, KZT').fill('0.0001')
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  let posts = 0
+  let original = ''
+  await page.route('**/api/transfers', async route => {
+    if (route.request().method() !== 'POST') return route.continue()
+    posts++
+    original = route.request().headers()['idempotency-key']
+    const committed = await route.fetch()
+    expect(committed.status()).toBe(201)
+    await route.abort('connectionreset')
+  })
+  await page.getByRole('button', { name: 'Send', exact: true }).dblclick()
+  await expect(page.getByRole('button', { name: 'Check status', exact: true })).toBeVisible()
+  const recovered = page.waitForResponse(r => r.url().endsWith('/api/transactions/by-key') && r.status() === 200)
+  await page.reload()
+  await page.getByRole('button', { name: 'Check transfer status', exact: true }).click()
+  expect((await recovered).request().headers()['idempotency-key']).toEqual(original)
+  expect(original).toBeTruthy()
+  await expect(page.getByRole('heading', { name: 'Already processed' })).toBeVisible()
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await expect(page.locator('.hero-amount')).toContainText(/87[.,]6543/)
+  expect(posts).toBe(1)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await page.setViewportSize({ width: 1280, height: 800 })
   const retained = await page.evaluate(() => JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage)]))
   expect(/eyJ[A-Za-z0-9_-]+\./.test(retained)).toBe(false)
   await page.getByRole('button', { name: 'Profile menu' }).click()

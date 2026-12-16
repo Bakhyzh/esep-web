@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { Account } from '../../api/types'
 import { useAuth } from '../../auth/useAuth'
 import { formatMoney } from '../../lib/format'
-import { useCountUp } from '../../lib/useCountUp'
+import { useBalance } from '../../lib/useCountUp'
 import { CurrencyPills } from './CurrencyPicker'
 
 function greeting(hour: number): string {
@@ -55,6 +55,6 @@ export function BalanceHero({ currencies, currency, account, onCurrency, loaded 
 }
 
 function HeroAmount({ account }: { account: Account }) {
-  const ref = useCountUp<HTMLParagraphElement>(account.balance, value => formatMoney(value, account.currency))
+  const ref = useBalance<HTMLParagraphElement>(account.balance, value => formatMoney(value, account.currency))
   return <p className="hero-amount" ref={ref} />
 }

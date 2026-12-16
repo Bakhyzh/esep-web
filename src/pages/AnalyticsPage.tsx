@@ -1,3 +1,6 @@
+import { average, sumAmounts, toUnits } from '../lib/decimal'
+import type { Decimal } from '../api/types'
+import { useDataVersion } from '../lib/dataVersion'
 import { useMemo, useState } from 'react'
 import {
   Bar, BarChart, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -93,14 +96,15 @@ interface ReportsProps {
 
 function Reports({ token, currency, from, to, period, onPeriod }: ReportsProps) {
   const colors = useThemeColors()
+  const { version } = useDataVersion()
   const query = { currency, from, to }
-  const spending = useApi(s => analyticsApi.spending(token, query, period, s), [token, currency, from, to, period])
-  const daily = useApi(s => analyticsApi.movingAverage(token, query, MOVING_WINDOW, s), [token, currency, from, to])
-  const top = useApi(s => analyticsApi.top(token, query, 10, s), [token, currency, from, to])
-  const monthly = useApi(s => analyticsApi.monthly(token, currency, 6, s), [token, currency])
+  const spending = useApi(s => analyticsApi.spending(token, query, period, s), [token, version, currency, from, to, period])
+  const daily = useApi(s => analyticsApi.movingAverage(token, query, MOVING_WINDOW, s), [token, version, currency, from, to])
+  const top = useApi(s => analyticsApi.top(token, query, 10, s), [token, version, currency, from, to])
+  const monthly = useApi(s => analyticsApi.monthly(token, currency, 6, s), [token, version, currency])
 
-  const money = (value: number) => formatMoney(value, currency)
-  const total = (spending.data ?? []).reduce((sum, p) => sum + p.total, 0)
+  const money = (value: Decimal) => formatMoney(value, currency)
+  const total = sumAmounts((spending.data ?? []).map(p => p.total))
   const operations = (spending.data ?? []).reduce((sum, p) => sum + p.operations, 0)
   const axis = { tick: { fill: colors.muted, fontSize: 12 }, axisLine: false, tickLine: false } as const
   const periodLabel = (start: string) => period === 'MONTH' ? formatMonth(start.slice(0, 7)) : formatDay(start)
@@ -110,7 +114,7 @@ function Reports({ token, currency, from, to, period, onPeriod }: ReportsProps) 
       <div className="stats">
         <Stat label="Spent" value={spending.data ? money(total) : '…'} />
         <Stat label="Outgoing transfers" value={spending.data ? String(operations) : '…'} />
-        <Stat label="Average transfer" value={spending.data ? (operations ? money(total / operations) : '—') : '…'} />
+        <Stat label="Average transfer" value={spending.data ? (operations ? money(average(total, operations)) : '—') : '…'} />
       </div>
 
       <section className="card" aria-labelledby="spending-title">
@@ -130,13 +134,13 @@ function Reports({ token, currency, from, to, period, onPeriod }: ReportsProps) 
             <>
               <div className="chart">
                 <ResponsiveContainer>
-                  <BarChart data={spending.data} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
+                  <BarChart data={spending.data.map(p => ({ ...p, plotTotal: Number(p.total) }))} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
                     <CartesianGrid vertical={false} stroke={colors.grid} />
                     <XAxis dataKey="periodStart" tickFormatter={periodLabel} {...axis} minTickGap={16} />
                     <YAxis tickFormatter={formatNumber} width={64} {...axis} />
                     <Tooltip cursor={{ fill: colors.grid, opacity: 0.6 }}
                              content={props => <ChartTooltip {...props} formatLabel={periodLabel} formatValue={money} />} />
-                    <Bar dataKey="total" name="Spent" fill={colors.series1} radius={[4, 4, 0, 0]} maxBarSize={32}
+                    <Bar dataKey="plotTotal" name="Spent" fill={colors.series1} radius={[4, 4, 0, 0]} maxBarSize={32}
                          isAnimationActive={colors.animate} />
                   </BarChart>
                 </ResponsiveContainer>
@@ -171,15 +175,15 @@ function Reports({ token, currency, from, to, period, onPeriod }: ReportsProps) 
           : (
             <div className="chart">
               <ResponsiveContainer>
-                <ComposedChart data={daily.data} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
+                <ComposedChart data={daily.data.map(p => ({ ...p, plotTotal: Number(p.total), plotMean: Number(p.movingAverage) }))} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
                   <CartesianGrid vertical={false} stroke={colors.grid} />
                   <XAxis dataKey="day" tickFormatter={d => formatDay(d)} {...axis} minTickGap={24} />
                   <YAxis tickFormatter={formatNumber} width={64} {...axis} />
                   <Tooltip cursor={{ stroke: colors.muted, strokeDasharray: '3 3' }}
                            content={props => <ChartTooltip {...props} formatLabel={d => formatDay(d, true)} formatValue={money} />} />
-                  <Bar dataKey="total" name="Daily total" fill={colors.series1} radius={[4, 4, 0, 0]} maxBarSize={20}
+                  <Bar dataKey="plotTotal" name="Daily total" fill={colors.series1} radius={[4, 4, 0, 0]} maxBarSize={20}
                        isAnimationActive={colors.animate} />
-                  <Line dataKey="movingAverage" name={`${MOVING_WINDOW}-day average`} stroke={colors.series2}
+                  <Line dataKey="plotMean" name={`${MOVING_WINDOW}-day average`} stroke={colors.series2}
                         strokeWidth={2} dot={false} activeDot={{ r: 4, stroke: colors.surface, strokeWidth: 2 }} type="monotone"
                         isAnimationActive={colors.animate} />
                 </ComposedChart>
@@ -227,7 +231,7 @@ function Reports({ token, currency, from, to, period, onPeriod }: ReportsProps) 
                         <td className="num">{money(m.total)}</td>
                         <td className="num">
                           {m.changePercent === null ? <span className="muted">—</span>
-                            : `${m.changePercent > 0 ? '+' : ''}${formatNumber(m.changePercent)}%`}
+                            : `${toUnits(m.changePercent) > 0n ? '+' : ''}${formatNumber(m.changePercent)}%`}
                         </td>
                       </tr>
                     ))}

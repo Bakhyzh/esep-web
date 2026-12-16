@@ -1,48 +1,33 @@
-# Local ESEP Keycloak integration
+# Вход и регистрация ESEP
 
-Verified backend: Bakhyzh/esep-api Phase 2.3, prepared `local-keycloak` profile.
-This is an explicit local build mode. Public Pages/legacy builds keep their
-existing configuration; no production auth switch is performed.
+Тестовая витрина публикует [ESEP](http://localhost:28081/) и [Keycloak](http://localhost:28180/admin/) на loopback. В браузере используйте localhost, чтобы точно совпали origin и redirect URI.
 
-```bash
-npm ci
-npx playwright install chromium
-VITE_AUTH_MODE=keycloak npm run dev -- --host localhost
+| Шаг | Реализация |
+|---|---|
+| Войти | [Страница входа](http://localhost:28081/#/login) → Continue to sign in → форма Keycloak. Для подготовленной учётной записи alice доступы хранит владелец демо |
+| Создать пользователя | [Регистрация](http://localhost:28081/#/register) → уникальный логин, вымышленные имя и фамилия → Create account → Verify demo email → ввод пароля дважды → Submit |
+| Проверить профиль | Дождитесь No accounts yet, откройте меню профиля и проверьте Personal account. Выйдите через Sign out и войдите с указанным логином. Через Open account откройте KZT |
+| Остановить или возобновить | В дереве API используйте `python3 scripts/demo.py stop` или `python3 scripts/demo.py resume`. Тома сохраняются |
+
+Для регистрации используйте новую приватную вкладку без сессии другого пользователя. Подтверждайте письмо в той же вкладке. Тестовый SMTP получает только синтетический адрес. Реальные письма не уходят. Кнопка подтверждения получает от локального обработчика одноразовую ссылку и возвращает пользователя в Keycloak. Если окно было закрыто до активации, начните с другим логином.
+
+## Что проверяется
+
+[Инициализация](src/auth/oidc.ts) использует стандартный Authorization Code, S256, response mode query и `/oidc/callback`. Публичный клиент esep-platform-web не имеет секрета в SPA. У приложения нет формы, пересылающей пароль на финансовый API. [OidcLoginPage](src/auth/OidcLoginPage.tsx) вызывает keycloak.register только в сборке витрины. Роль USER поставляет группа Keycloak. Право ADMIN не выдаётся автоматически. Привязка выполняется в User Service по issuer и subject после проверки email.
+
+[OidcAuthProvider](src/auth/OidcAuthProvider.tsx) обновляет токен в памяти. [resolveIdentity](src/auth/identityReady.ts) после /api/auth/me ждёт готовности Ledger, Notification и Analytics. Короткие 403 до получения события могут попасть в Network. Длительная ошибка даёт экран повтора. При обрыве перевода используется его собственный ключ, авторизация не запускает POST заново.
+
+## Сборка и проверка
+
+Dockerfile принимает публичные VITE_API_URL, VITE_OIDC_URL, VITE_OIDC_REALM, VITE_OIDC_CLIENT_ID и VITE_DEMO_REGISTRATION. Последний флаг по умолчанию выключен. Сценарий демонстрации в API задаёт true для пары localhost 28081/28180. После изменения Vite-параметров нужна новая сборка. В другом окружении OIDC-ссылка регистрации показывает инструкцию обращения к оператору. Локальный Vite-клиент esep-web на 5173 является отдельной конфигурацией.
+
+В каталоге Web установите зависимости через `npm ci`, затем `npx playwright install chromium`. Из соседнего каталога API запустите последовательно
+
+```sh
+python3 scripts/demo.py ui --web ../esep-web-audit
+python3 scripts/demo.py signup-test --web ../esep-web-audit
 ```
 
-Use http://localhost:5173/#/login. Keycloak URL defaults to http://localhost:8180,
-realm esep, public client esep-web. Optional VITE_OIDC_URL/VITE_OIDC_REALM and
-VITE_API_URL must refer to a reviewed environment; no client secret belongs in a
-browser. Exact callback is http://localhost:5173/oidc/callback and logout returns
-to http://localhost:5173/. These match the actual local Keycloak client allowlist.
-The Vite dev server serves the callback before HashRouter initialization.
+[Сценарий Alice](e2e/showcase.spec.ts) проверяет параметры кода, профиль, счета и интерфейс. [Сценарий регистрации](e2e/showcase-registration.spec.ts) создаёт нового синтетического пользователя, проверяет подтверждение email и единственную клиентскую роль, выполняет выход и повторный вход и открывает первый счёт. В нём нет административной выдачи роли. Сценарий сохраняет тестовую запись и счёт на витрине. Оба отключают снимки форм, видео и trace.
 
-keycloak-js handles standard Authorization Code + PKCE S256 and state/nonce.
-It receives credentials only on Keycloak's origin. Access/refresh tokens remain
-in adapter memory, never in localStorage; old esep.accessToken is removed when
-entering OIDC mode. API calls refresh when needed and send only an access token.
-401/refresh errors clear the session without retrying financial writes. Unlinked
-identity/ownership 403/404 errors remain explicit API errors; no email linking.
-The existing /api/auth/me resolves the original numeric ESEP user ID.
-
-Existing users require operator-approved issuer/subject mappings and activation,
-not a matching email. Self registration is disabled in the prepared realm; contact
-the operator. Required UPDATE_PASSWORD actions are completed on Keycloak before
-the code callback. No ESEP login/register form or demo password is shown in OIDC mode.
-
-Run `npm run check` and `VITE_AUTH_MODE=keycloak npm run build`.
-The real browser test is orchestrated by the backend
-`infrastructure/keycloak/cutover-smoke.py --identity-dir ... --frontend-dir ...`.
-It creates random short-lived test identities, checks PKCE, activation, /me user
-ID, in-memory token policy and logout. Tests save no traces/screenshots/video.
-Never save browser storage state, HAR, tokens or credentials in CI artifacts.
-
-Production requires separate HTTPS issuer/client origins, deployment approval,
-activation delivery and a reviewed hosting callback strategy. The root-path local
-OIDC build is not a drop-in GitHub Pages production rollout. Logout/role revocation
-cannot invalidate an already issued stateless API JWT immediately; backend TTL is
-300 seconds plus its 60-second clock skew. Re-entering the old build is a controlled
-rollback only for users with retained legacy credentials; NULL-password Keycloak
-profiles require Keycloak or a forward fix.
-
-Official adapter reference: https://www.keycloak.org/securing-apps/javascript-adapter
+Не пересылайте содержимое хранилища браузера, приватные файлы стенда, заголовки Authorization, параметры callback или URI активации.

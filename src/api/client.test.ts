@@ -1,3 +1,4 @@
+import { accountsApi, analyticsApi, historyApi, notificationsApi, transfersApi } from './esep'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, onUnauthorized, request, setAccessTokenProvider, toApiError } from './client'
 
@@ -90,5 +91,45 @@ describe('OIDC access token provider', () => {
     setAccessTokenProvider(async () => { throw new Error('Session expired') })
     await expect(request('/api/transfers', { token: 'expired-token', method: 'POST', body: {} })).rejects.toThrow('Session expired')
     expect(fetch).not.toHaveBeenCalled()
+  })
+})
+
+describe('response integrity', () => {
+  it.each(['<html>Bad gateway</html>', '', 'null', '{"balance":"0.00001"}', '{"id":9007199254740993}'])(
+    'rejects a successful but unusable response %s', async text => {
+      vi.stubGlobal('fetch', vi.fn(async () => new Response(text)))
+      await expect(request('/api/x')).rejects.toMatchObject({ code: 'INVALID_RESPONSE', isRetryable: true })
+    })
+  it('reads the original legacy decimal token including the last digit', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"balance":999999999999999.9999}')))
+    expect((await request('/api/x')).data).toEqual({ balance: '999999999999999.9999' })
+  })
+  it('retains the HTTP status when a proxy returns HTML', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('<html>', { status: 503 })))
+    await expect(request('/api/x')).rejects.toMatchObject({ status: 503, isRetryable: true })
+  })
+  it('recognizes a missing result only for an explicit 204', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 204 })))
+    expect((await request('/api/x', { allowNoContent: true })).data).toBeNull()
+    await expect(request('/api/x')).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
+  })
+})
+
+describe('response contracts', () => {
+  it('rejects malformed pages, empty account objects and incomplete reports', async () => {
+    respond(200, {})
+    await expect(accountsApi.create('t', 'KZT')).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
+    await expect(notificationsApi.latest('t')).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
+    await expect(historyApi.list('t', { page: 0, size: 20 })).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
+    respond(200, [{ periodStart: '2026-01-01', operations: 1 }])
+    await expect(analyticsApi.spending('t', { currency: 'KZT' }, 'DAY')).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
+  })
+  it('refuses a completed operation whose credit differs from the saved transfer', async () => {
+    respond(200, { id: 7, type: 'TRANSFER', status: 'COMPLETED', entries: [
+      { accountId: 1, direction: 'DEBIT', amount: '20.1234' },
+      { accountId: 2, direction: 'CREDIT', amount: '20.1235' },
+    ] })
+    await expect(transfersApi.lookup('t', 'stable', { fromAccountId: 1, toAccountId: 2, amount: '20.1234' }))
+      .rejects.toMatchObject({ code: 'INVALID_RESPONSE', isRetryable: true })
   })
 })

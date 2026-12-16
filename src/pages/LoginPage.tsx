@@ -55,7 +55,6 @@ export function LoginPage() {
           <button type="submit" disabled={busy || !email || !password}>{busy ? 'Signing in…' : 'Sign in'}</button>
         </form>
         <p className="secondary">No account yet? <Link to="/register">Create one</Link></p>
-        <p className="muted">Demo users: alice@esep.dev, bob@esep.dev · password <code>password123</code></p>
       </div>
       <aside className="auth-aside" aria-hidden="true">
         <p className="tagline">Wallets and transfers<span>on a double-entry ledger, with spending analytics.</span></p>

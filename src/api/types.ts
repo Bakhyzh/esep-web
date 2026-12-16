@@ -1,4 +1,6 @@
-// Mirrors the esep-api DTOs. Money arrives as JSON numbers (BigDecimal) and is sent as strings.
+// REST uses base-10 strings. Chart coordinates are computed only at render time.
+export type Decimal = `${number}`
+
 
 export type Role = 'USER' | 'ADMIN'
 export type AccountStatus = 'ACTIVE' | 'CLOSED'
@@ -14,14 +16,14 @@ export interface Account {
   id: number
   userId: number
   currency: string
-  balance: number
+  balance: Decimal
   status: AccountStatus
   type: AccountType
   createdAt: string
   closedAt: string | null
 }
 
-export interface TransactionEntry { accountId: number; direction: EntryDirection; amount: number }
+export interface TransactionEntry { accountId: number; direction: EntryDirection; amount: Decimal }
 export interface Transaction {
   id: number
   type: TransactionType
@@ -35,7 +37,7 @@ export interface Operation {
   transactionId: number
   type: TransactionType
   direction: EntryDirection
-  amount: number
+  amount: Decimal
   currency: string
   accountId: number
   counterpartyAccountId: number | null
@@ -44,15 +46,15 @@ export interface Operation {
 
 export interface Page<T> { content: T[]; page: number; size: number; totalElements: number; totalPages: number }
 
-export interface SpendingPoint { periodStart: string; total: number; operations: number }
-export interface TopTransaction { rank: number; transactionId: number; amount: number; toAccountId: number; createdAt: string }
-export interface MovingAveragePoint { day: string; total: number; movingAverage: number }
+export interface SpendingPoint { periodStart: string; total: Decimal; operations: number }
+export interface TopTransaction { rank: number; transactionId: number; amount: Decimal; toAccountId: number; createdAt: string }
+export interface MovingAveragePoint { day: string; total: Decimal; movingAverage: Decimal }
 export interface MonthlyComparison {
   month: string
-  total: number
-  previousTotal: number | null
-  change: number | null
-  changePercent: number | null
+  total: Decimal
+  previousTotal: Decimal | null
+  change: Decimal | null
+  changePercent: Decimal | null
 }
 
 export interface Notification { id: number; type: 'TRANSFER_SENT' | 'TRANSFER_RECEIVED'; message: string; createdAt: string }

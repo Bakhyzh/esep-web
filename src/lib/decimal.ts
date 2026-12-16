@@ -1,13 +1,14 @@
-// Money arrives as JSON numbers (NUMERIC(19,4) on the backend). Up to 15 significant digits a double
-// round-trips through String() exactly, so the decimal text is recovered from it and sums are done in
-// integer units of 0.0001 with BigInt: no float arithmetic on money.
+import type { Decimal } from '../api/types'
 
 const SCALE = 4
 const UNIT = 10n ** BigInt(SCALE)
 
-/** 120.5 -> 1205000n (units of 0.0001). */
-export function toUnits(value: number): bigint {
-  const text = String(value).includes('e') ? value.toFixed(SCALE) : String(value)
+export function isDecimal(value: unknown): value is Decimal {
+  return typeof value === 'string' && /^-?\d+(?:\.\d{1,4})?$/.test(value)
+}
+
+export function toUnits(text: string): bigint {
+  if (!isDecimal(text)) throw new RangeError('Invalid decimal amount')
   const negative = text.startsWith('-')
   const [int, frac = ''] = text.replace('-', '').split('.')
   const units = BigInt(int) * UNIT + BigInt((frac + '0'.repeat(SCALE)).slice(0, SCALE))
@@ -24,6 +25,13 @@ export function unitsToDecimal(units: bigint): `${number}` {
 }
 
 /** Exact sum of API amounts as a decimal string (Intl.NumberFormat formats it without a float). */
-export function sumAmounts(values: readonly number[]): `${number}` {
+export function sumAmounts(values: readonly Decimal[]): `${number}` {
   return unitsToDecimal(values.reduce((sum, value) => sum + toUnits(value), 0n))
+}
+
+/** Non-negative spending per operation, rounded half up once to 0.0001. */
+export function average(total: Decimal, count: number): Decimal {
+  if (!Number.isSafeInteger(count) || count < 1) throw new RangeError('Invalid count')
+  const divisor = BigInt(count)
+  return unitsToDecimal((toUnits(total) + divisor / 2n) / divisor)
 }

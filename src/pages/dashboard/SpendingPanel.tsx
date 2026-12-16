@@ -55,11 +55,11 @@ export function SpendingPanel({ currency }: { currency: string }) {
 
 function Sparkline({ points, currency }: { points: MovingAveragePoint[]; currency: string }) {
   const total = formatMoney(sumAmounts(points.map(p => p.total)), currency)   // exact decimal sum
-  const max = Math.max(...points.map(p => p.total), 0)
+  const max = Math.max(...points.map(p => Number(p.total)), 0)
   // geometry only: floats are fine for pixels
   const xy = points.map((p, i) => [
     points.length > 1 ? (i / (points.length - 1)) * 300 : 150,
-    max > 0 ? 74 - (p.total / max) * 66 : 74,
+    max > 0 ? 74 - (Number(p.total) / max) * 66 : 74,
   ])
   const line = xy.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ')
   return (

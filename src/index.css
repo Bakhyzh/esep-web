@@ -194,6 +194,7 @@ details[open] summary { margin-bottom: 8px; }
   .history-table td:nth-child(3) { grid-area: 3 / 1; font-size: 0.8125rem; color: var(--text-muted); }
   .history-table td:nth-child(3)::before { content: 'Account '; }
   .history-table td:nth-child(4) { grid-area: 3 / 2; font-size: 0.8125rem; color: var(--text-muted); }
-  .history-table td:nth-child(4)::before { content: '\2192\00a0'; }
+  .history-table tr[data-direction="CREDIT"] td:nth-child(4)::before { content: 'from\00a0'; }
+  .history-table tr[data-direction="DEBIT"] td:nth-child(4)::before { content: 'to\00a0'; }
   .history-table td:nth-child(5) { grid-area: 1 / 3 / 4 / 4; }
 }

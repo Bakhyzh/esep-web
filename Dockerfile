@@ -7,10 +7,12 @@ ARG VITE_API_URL=http://localhost:18081
 ARG VITE_OIDC_URL=http://localhost:8180
 ARG VITE_OIDC_REALM=esep
 ARG VITE_OIDC_CLIENT_ID=esep-platform-web
+ARG VITE_DEMO_REGISTRATION=false
 ENV VITE_AUTH_MODE=keycloak
 RUN npm run build
 
-FROM nginx:1.30.6-alpine@sha256:583b7f2fce1cdb8da5ad5c39ebd3c33b98b87d493190e548bdee1fa8c619c311
+FROM nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+RUN apk add --no-cache --upgrade 'busybox>=1.37.0-r32' 'busybox-binsh>=1.37.0-r32' 'ssl_client>=1.37.0-r32'
 COPY infrastructure/nginx.conf /etc/nginx/nginx.conf
 COPY --from=build /build/dist /usr/share/nginx/html
 USER nginx

@@ -1,10 +1,11 @@
+import { toUnits } from '../lib/decimal'
 import { ArrowUpRight, Plus, RotateCcw, X } from 'lucide-react'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import type { Account } from '../api/types'
 import { cardTheme, currencySymbol, maskedNumber } from '../lib/cards'
 import { formatMoney } from '../lib/format'
 import { motionDisabled } from '../lib/motion'
-import { useCountUp } from '../lib/useCountUp'
+import { useBalance } from '../lib/useCountUp'
 
 const formatDate = (iso: string) => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(iso))
 
@@ -31,10 +32,10 @@ export function BankCard({ account, busy, onTopUp, onTransfer, onClose }: BankCa
   const frame = useRef(0)
   const front = useRef<HTMLButtonElement>(null)
   const backFirst = useRef<HTMLButtonElement>(null)
-  const money = (value: number) => formatMoney(value, account.currency)
-  const balance = useCountUp<HTMLDivElement>(account.balance, money)
+  const money = (value: Account['balance']) => formatMoney(value, account.currency)
+  const balance = useBalance<HTMLDivElement>(account.balance, money)
   const closed = account.status === 'CLOSED'
-  const canClose = !closed && account.balance === 0
+  const canClose = !closed && toUnits(account.balance) === 0n
 
   useEffect(() => {
     if (!userFlipped.current) return
@@ -88,7 +89,7 @@ export function BankCard({ account, busy, onTopUp, onTransfer, onClose }: BankCa
               <span>Account #{account.id}</span>
               <span className="currency-chip" aria-hidden="true">{currencySymbol(account.currency)}</span>
             </div>
-            <div className="balance" ref={balance} />
+            <div className="balance" data-long={money(account.balance).length > 16} title={money(account.balance)} ref={balance} />
             <div className="card-foot">
               <span className="card-number">{maskedNumber(account.id)}</span>
               <span className="card-status">{account.status}</span>

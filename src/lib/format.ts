@@ -5,7 +5,7 @@ export function formatMoney(amount: number | `${number}`, currency: string): str
       style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 4,
     }).format(amount)
   } catch {
-    return `${Number(amount).toFixed(2)} ${currency}`
+    return `${amount} ${currency}`
   }
 }
 
@@ -23,7 +23,7 @@ export function cleanAmount(typed: string): string {
   return dot === -1 ? text : text.slice(0, dot + 1) + text.slice(dot + 1).replace(/\./g, '')
 }
 
-export function formatNumber(value: number): string {
+export function formatNumber(value: number | import("../api/types").Decimal): string {
   return new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value)
 }
 
@@ -61,7 +61,7 @@ export function validateAmount(raw: string): string | null {
   if (!/^\d{1,15}(\.\d{1,4})?$/.test(value)) {
     return 'Use digits with up to 4 decimals, e.g. 1500.50'
   }
-  if (Number(value) <= 0) {
+  if (!/[1-9]/.test(value)) {
     return 'Amount must be greater than zero'
   }
   return null

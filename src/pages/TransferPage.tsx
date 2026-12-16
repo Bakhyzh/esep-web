@@ -1,11 +1,12 @@
+import { clearPending, pendingState, savePending, type PendingTransfer } from '../lib/pendingTransfer'
 import { ChevronLeft } from 'lucide-react'
 import { m } from 'motion/react'
-import { useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, type Location } from 'react-router'
 import { ApiError } from '../api/client'
 import { accountsApi, transfersApi, type TransferResult } from '../api/esep'
 import type { Account } from '../api/types'
-import { useToken } from '../auth/useAuth'
+import { useAuth, useToken } from '../auth/useAuth'
 import { Alert } from '../components/Alert'
 import { Field } from '../components/Field'
 import { Sheet } from '../components/Sheet'
@@ -28,35 +29,49 @@ const TITLES: Record<Step, string> = {
 
 interface Completed { transfer: TransferResult; from: Account; toId: string; amount: string }
 
-const isAccountNumber = (value: string) => /^\d+$/.test(value.trim())
+const isAccountNumber = (value: string) =>
+  /^\d+$/.test(value.trim()) && Number.isSafeInteger(Number(value)) && Number(value) > 0
 
 /**
  * The transfer as a sheet (bottom sheet on phones, modal on desktop) in 4 steps + a success screen.
  *
  * Idempotency: one key per logical transfer. A retry after a network error or a 5xx reuses the key,
  * so the server returns the original result instead of moving the money twice.
- * Any edit of the form, or a completed transfer, starts a new operation with a new key.
+ * A pending draft is immutable until a verified result or a definitive rejection.
  */
 export function TransferPage() {
+  const { user } = useAuth()
+  if (!user) return <p role="status">Waiting for your profile…</p>
+  return <TransferForm key={user.id} userId={user.id} />
+}
+
+function TransferForm({ userId }: { userId: number }) {
   const token = useToken()
+  const [initial] = useState(() => pendingState(userId))
+  const [blocked, setBlocked] = useState(initial.blocked)
+  const [pending, setPending] = useState(initial.item)
+  const [checking, setChecking] = useState(Boolean(initial.item))
+  const sending = useRef(false)
   const navigate = useNavigate()
   const location = useLocation()
   const state = location.state as { background?: Location; fromAccountId?: number } | null
   const { bump } = useDataVersion()
   const noMotion = useMotionDisabled()
-  const accounts = useApi(() => accountsApi.list(token), [token])
-  const [step, setStep] = useState<Step>('source')
-  const [fromId, setFromId] = useState(state?.fromAccountId ? String(state.fromAccountId) : '')
-  const [toId, setToId] = useState('')
-  const [amount, setAmount] = useState('')
-  const [idempotencyKey, setIdempotencyKey] = useState(newKey)
+  const accounts = useApi(signal => accountsApi.list(token, signal), [token])
+  const [step, setStep] = useState<Step>(initial.item ? 'confirm' : 'source')
+  const [fromId, setFromId] = useState(initial.item ? String(initial.item.fromAccountId) : state?.fromAccountId ? String(state.fromAccountId) : '')
+  const [toId, setToId] = useState(initial.item ? String(initial.item.toAccountId) : '')
+  const [amount, setAmount] = useState(initial.item?.amount ?? '')
+  const [idempotencyKey, setIdempotencyKey] = useState<string>(() => initial.item?.key ?? newKey())
   const [touched, setTouched] = useState({ recipient: false, amount: false })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const [completed, setCompleted] = useState<Completed | null>(null)
 
   const active = useMemo(() => (accounts.data ?? []).filter(a => a.status === 'ACTIVE'), [accounts.data])
-  const from = active.find(a => String(a.id) === fromId) ?? active[0]
+  const from = completed?.from ?? (pending
+    ? accounts.data?.find(a => a.id === pending.fromAccountId && a.userId === userId)
+    : active.find(a => String(a.id) === fromId) ?? active[0])
   const apiError = error instanceof ApiError ? error : null
 
   function edit(setter: (value: string) => void) {
@@ -72,6 +87,7 @@ export function TransferPage() {
   const amountError = (touched.amount ? validateAmount(amount) : null) ?? apiError?.fieldErrors.amount
 
   function close() {
+    if (sending.current) return
     if (state?.background) navigate(-1)
     else navigate('/accounts', { replace: true })
   }
@@ -90,24 +106,63 @@ export function TransferPage() {
     }
   }
 
+  function finish(item: PendingTransfer, transfer: TransferResult, source: Account) {
+    try { clearPending(userId, item.key) } catch { setBlocked(true) }
+    setPending(null)
+    setError(null)
+    setCompleted({ transfer, from: source, toId: String(item.toAccountId), amount: item.amount })
+    setStep('done')
+    setAmount('')
+    setTouched({ recipient: false, amount: false })
+    setIdempotencyKey(newKey())
+    accounts.reload()
+    bump()
+  }
+
+  const finishLookup = useEffectEvent(finish)
+
+  // Reload / PKCE return: query only. An absent row could still be in flight.
+  useEffect(() => {
+    if (!checking || !pending || !from) return
+    const controller = new AbortController()
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)])
+    transfersApi.lookup(token, pending.key, pending, signal).then(tx => {
+      if (controller.signal.aborted) return
+      setChecking(false)
+      if (tx) finishLookup(pending, { transaction: tx, replayed: true }, from)
+    }).catch(err => {
+      if (!controller.signal.aborted) { setChecking(false); setError(err) }
+    })
+    return () => controller.abort()
+  }, [token, pending, from, checking])
+
   async function send() {
-    if (!from) return
+    if (!from || sending.current || checking || blocked || apiError?.code === 'IDEMPOTENCY_KEY_REUSED') return
+    const item = pending ?? { key: idempotencyKey, fromAccountId: from.id, toAccountId: Number(toId), amount: amount.trim() }
+    try {
+      savePending(userId, item)
+    } catch {
+      setBlocked(true)
+      return
+    }
+    sending.current = true
     setBusy(true)
     setError(null)
+    setPending(item)
     try {
-      const transfer = await transfersApi.transfer(token, idempotencyKey, from.id, Number(toId), amount.trim())
-      setCompleted({ transfer, from, toId: toId.trim(), amount: amount.trim() })
-      setStep('done')
-      setAmount('')
-      setTouched({ recipient: false, amount: false })
-      setIdempotencyKey(newKey())
-      accounts.reload()
-      bump()   // the page behind the sheet reloads balances and operations
+      const result = await transfersApi.transfer(token, item.key, item.fromAccountId, item.toAccountId, item.amount)
+      finish(item, result, from)
     } catch (err) {
-      setError(err)   // the key is kept: "Try again" repeats the SAME operation
-      if (err instanceof ApiError && err.fieldErrors.toAccountId) setStep('recipient')
-      else if (err instanceof ApiError && err.fieldErrors.amount) setStep('amount')
+      setError(err)
+      if (err instanceof ApiError && [400, 404, 422].includes(err.status) &&
+          !['UNKNOWN', 'IDEMPOTENCY_KEY_REUSED'].includes(err.code)) {
+        try { clearPending(userId, item.key) } catch { setBlocked(true) }
+        setPending(null)
+        if (err.fieldErrors.toAccountId) setStep('recipient')
+        else if (err.fieldErrors.amount) setStep('amount')
+      }
     } finally {
+      sending.current = false
       setBusy(false)
     }
   }
@@ -120,7 +175,7 @@ export function TransferPage() {
   }
 
   const index = STEPS.indexOf(step)
-  const back = index > 0 && step !== 'done'
+  const back = !busy && !pending && index > 0 && step !== 'done'
     ? <button type="button" className="icon-button" aria-label="Back" onClick={() => setStep(STEPS[index - 1])}><ChevronLeft /></button>
     : null
 
@@ -133,8 +188,11 @@ export function TransferPage() {
         </div>
       )}
 
-      {accounts.loading && !accounts.data ? <div className="sheet-skeleton"><Skeleton className="mini" /><Skeleton className="mini" /></div>
+      {blocked && step !== 'done' ? (
+        <Alert kind="error">Cannot safely save or read the transfer. Check your history before starting another transfer.</Alert>
+      ) : accounts.loading && !accounts.data ? <div className="sheet-skeleton"><Skeleton className="mini" /><Skeleton className="mini" /></div>
         : accounts.error ? <ErrorState error={accounts.error} onRetry={accounts.reload} />
+        : pending && !from ? <Alert kind="error">The original account is unavailable. Check your history.</Alert>
         : !from ? (
           <div className="state">
             <p>You need an account first.</p>
@@ -183,6 +241,11 @@ export function TransferPage() {
                   <div><dt>To</dt><dd>Account #{toId.trim()}</dd></div>
                   <div><dt>Idempotency key</dt><dd><code>{idempotencyKey.slice(0, 8)}…</code></dd></div>
                 </dl>
+                {pending && !busy && (
+                  <Alert kind="info">
+                    {checking ? 'Checking the original transfer…' : 'No confirmed result yet. Retry only this exact transfer or check its status again.'}
+                  </Alert>
+                )}
                 {apiError && !apiError.fieldErrors.toAccountId && !apiError.fieldErrors.amount && (
                   <Alert kind="error" title={apiError.isRetryable ? 'The transfer may not have gone through' : undefined}>
                     {errorMessage(apiError)}
@@ -209,11 +272,19 @@ export function TransferPage() {
             <div className="step-actions">
               {step === 'done' ? (
                 <>
-                  <button type="button" className="secondary" onClick={restart}>New transfer</button>
+                  <button type="button" disabled={blocked} className="secondary" onClick={restart}>New transfer</button>
                   <button type="button" onClick={close}>Done</button>
                 </>
               ) : step === 'confirm' ? (
-                <button type="submit" disabled={busy}>{busy ? 'Sending…' : apiError?.isRetryable ? 'Try again' : 'Send'}</button>
+                <>
+                  {pending && !busy && (
+                    <button type="button" className="secondary" disabled={checking}
+                            onClick={() => { setChecking(true); setError(null) }}>Check status</button>
+                  )}
+                  <button type="submit" disabled={busy || checking || apiError?.code === 'IDEMPOTENCY_KEY_REUSED'}>
+                    {busy ? 'Sending…' : pending || apiError?.isRetryable ? 'Try again' : 'Send'}
+                  </button>
+                </>
               ) : (
                 <button type="submit">Continue</button>
               )}
@@ -258,6 +329,10 @@ function AmountInput({ currency, value, error, hint, onChange }: AmountInputProp
                value={groupDigits(value)}
                onChange={e => {
                  const typed = e.target.value
+                 if (!/^[\d\u2009 ]*(?:[.,]\d*)?$/.test(typed)) {
+                   onChange('')
+                   return
+                 }
                  caret.current = cleanAmount(typed.slice(0, e.target.selectionStart ?? typed.length)).length
                  onChange(cleanAmount(typed))
                }} />

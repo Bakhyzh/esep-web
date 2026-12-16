@@ -1,160 +1,80 @@
-# Esep Web
+# ESEP Web
 
-[![CI](https://github.com/Bakhyzh/esep-web/actions/workflows/ci.yml/badge.svg)](https://github.com/Bakhyzh/esep-web/actions/workflows/ci.yml)
-[![Deploy](https://github.com/Bakhyzh/esep-web/actions/workflows/deploy.yml/badge.svg)](https://github.com/Bakhyzh/esep-web/actions/workflows/deploy.yml)
+Веб-клиент [финансовой платформы ESEP](https://github.com/Bakhyzh/esep-api). Персональный проект демонстрирует путь от входа до подтверждённых проводок и отчёта. Используются синтетические деньги. Реальных карт, платежей и валютного обмена нет.
 
-Frontend for **[esep-api](https://github.com/Bakhyzh/esep-api)**: wallets, transfers on a double-entry ledger
-and spending analytics.
+[Вход и регистрация](OIDC_LOCAL.md) · [Повтор перевода](src/pages/TransferPage.tsx) · [Проверка в браузере](e2e/platform.spec.ts)
 
-**Stack:** React 19 · TypeScript · Vite · React Router · Recharts · Motion · Lucide · Vitest · Playwright · `fetch`
+## Возможности
 
-![Accounts](docs/screenshots/02-accounts-1280.png)
+- Счета KZT, USD и EUR, баланс выбранной валюты, список операций и закрытие пустого счёта.
+- Перевод по ID, проверка реквизитов и восстановление после потери ответа. Пополнение требует оператора.
+- История с фильтрами по счёту, датам и часовому поясу, аналитика расходов и уведомления.
+- Интерфейс на английском языке, адаптивная навигация, управление с клавиатуры, поддержка reduced motion.
+- В локальном демо самостоятельная регистрация через Keycloak с временным тестовым почтовым ящиком.
 
-## Live demo
+## Архитектура
 
-- App: _TODO: https://bakhyzh.github.io/esep-web/_
-- API: _TODO: https://api.example.com/actuator/health_
-- Demo login: _TODO: shared on request_
-
-## Screens
-
-| Screen | What it does |
-|---|---|
-| Intro (`/`) | Public landing page: animated hero with floating cards, feature grid, a double-entry ledger demo, steps and a call to action. Signed-in users get "Open app" instead of sign-up buttons |
-| Sign in / Register | JWT login; the token is sent as `Authorization: Bearer ...` |
-| Accounts (home) | Greeting and balance per currency (never summed across currencies), accounts as flippable bank cards (details, top up, transfer, close), quick actions, recent operations by day, 30-day spending sparkline and top 3 transfers. Notifications (Kafka) are in the header bell |
-| Transfer | A sheet over the current page (bottom sheet on phones, modal on desktop): source, recipient, amount, confirm, success. The client generates the `Idempotency-Key`, so "Try again" after a network error never pays twice |
-| History | Operations of all accounts, newest first: pagination, account and date filters kept in the URL |
-| Analytics | Spending by day/week/month, daily spending with a 7-day moving average, largest transfers, month over month |
-
-Desktop (1280 px):
-
-| | |
-|---|---|
-| ![Accounts](docs/screenshots/02-accounts-1280.png) | ![Transfer: amount step](docs/screenshots/03-transfer-1280.png) |
-| ![Transfer completed](docs/screenshots/04-transfer-success-1280.png) | ![History](docs/screenshots/05-history-1280.png) |
-| ![Analytics](docs/screenshots/06-analytics-1280.png) | ![Sign in](docs/screenshots/01-login-1280.png) |
-
-Phone (390 px):
-
-| Accounts | Transfer | Success | History | Analytics |
-|---|---|---|---|---|
-| ![Accounts](docs/screenshots/02-accounts-390.png) | ![Transfer](docs/screenshots/03-transfer-390.png) | ![Success](docs/screenshots/04-transfer-success-390.png) | ![History](docs/screenshots/05-history-390.png) | ![Analytics](docs/screenshots/06-analytics-390.png) |
-
-Screenshots are taken by the smoke test: `E2E_SCREENSHOTS=1 npm run e2e` (both widths).
-
-## Run locally
-
-1. Start the backend (in the `esep-api` repository):
-
-   ```bash
-   docker compose up --build        # API on http://localhost:8081, allows CORS from http://localhost:5173
-   ```
-
-2. Start the frontend:
-
-   ```bash
-   cp .env.example .env             # VITE_API_URL=http://localhost:8081
-   npm install
-   npm run dev                      # http://localhost:5173
-   ```
-
-3. Sign in as `alice@esep.dev` / `password123` (or register a new user). Demo money comes from an admin
-   deposit: `admin@esep.dev` / `password123` via Swagger (`POST /api/deposits`) or the Postman collection in esep-api.
-
-> The dev server must run on port 5173: that is the origin the API allows (`CORS_ALLOWED_ORIGINS` in esep-api).
-
-## Deployment (GitHub Pages)
-
-`.github/workflows/deploy.yml` runs on every push to `main`: lint, unit tests, build, then publishes `dist/`
-with `actions/upload-pages-artifact` + `actions/deploy-pages`.
-
-- The app is served from `https://<user>.github.io/esep-web/`, so the production build uses `base: '/esep-web/'`
-  (the dev server stays at `/`).
-- Routing uses `HashRouter` (`/esep-web/#/accounts`): GitHub Pages has no SPA fallback, so a refresh on
-  `/esep-web/accounts` with `BrowserRouter` would return 404.
-- `VITE_API_URL` comes from the repository variable `vars.VITE_API_URL` (Settings → Secrets and variables →
-  Actions → Variables), e.g. `https://api.example.com`. It is **not a secret**: everything in a frontend
-  bundle is public. Never put secrets in `VITE_*` variables.
-- One-time setup: Settings → Pages → Source: **GitHub Actions**. The API must allow the origin
-  `https://<user>.github.io` (`CORS_ALLOWED_ORIGINS` in esep-api). Full checklist: esep-api `docs/DEPLOY.md`.
-
-## Scripts
-
-| Command | What it does |
-|---|---|
-| `npm run dev` | dev server with hot reload |
-| `npm run build` | type check (`tsc -b`) + production build into `dist/` |
-| `npm run lint` | oxlint |
-| `npm test` | unit tests (Vitest): API client, error mapping, JWT expiry, amount validation |
-| `npm run e2e` | Playwright smoke test against a running stack (`E2E_API_URL`, default `http://localhost:8081`); `E2E_SCREENSHOTS=1` also refreshes `docs/screenshots` |
-| `npm run check` | lint + test + build |
-
-## Configuration
-
-| Variable | Default | Purpose |
-|---|---|---|
-| `VITE_API_URL` | `http://localhost:8081` | base URL of esep-api, read at build time (in CI: `vars.VITE_API_URL`) |
-
-## Project structure
-
-```
-src/
-  api/          client.ts (fetch wrapper, ApiError), esep.ts (endpoints), types.ts (DTOs)
-  auth/         AuthProvider (token, expiry timer, 401 handling), useAuth, RequireAuth
-  components/   Layout, Field, Alert, Pagination, chart tooltip, theme colors, logo and decor, icons
-  lib/          formatting, error messages by code, JWT expiry, useApi (abortable loading)
-  pages/        Login, Register, Accounts, Transfer, History, Analytics
-  styles/       tokens.css: brand colors, radii, fonts (the only place colors are defined)
-e2e/            Playwright smoke test
+```mermaid
+flowchart LR
+  B[React / HashRouter] <-->|Code + PKCE S256| K[Keycloak]
+  B -->|Bearer| E[Nginx]
+  E --> G[Gateway × 2]
+  G --> U[User]
+  G --> L[Ledger]
+  G --> A[Analytics]
+  G --> N[Notification]
+  U -->|outbox| Q[Kafka]
+  L -->|outbox| Q
+  Q --> A & N & L
+  A --> R[Redis]
+  G --> R
 ```
 
-## Decisions and trade-offs
+| Слой | Ответственность |
+|---|---|
+| React 19, TypeScript, Vite, React Router | [Маршруты](src/App.tsx), auth context, экран перевода поверх страницы, динамическая загрузка аналитики |
+| Recharts, Motion, Poppins, Lucide | Графики, доступные таблицы, анимации и фирменные элементы |
+| [Клиент](src/api/client.ts) и [контракты](src/api/esep.ts) | Обновление access token, проверка формы ответа, ProblemDetail и ошибки транспорта |
+| User и Keycloak | Локальная личность, профиль и привязка. Пароль вводится у провайдера |
+| Ledger | Счета, история, двойная запись и ключ повтора в PostgreSQL |
+| Analytics и Notification | Отчёты и сообщения из событий Kafka. Каждый сервис владеет своей БД. Redis хранит кэш отчётов и счётчики Gateway |
 
-- **Errors by code, not by text.** The API returns `application/problem+json` with a stable `code`
-  (`INSUFFICIENT_FUNDS`, `VALIDATION_FAILED`, ...). `lib/errors.ts` maps codes to messages; field errors
-  are shown next to the inputs.
-- **Idempotency-Key is generated by the client**, one per logical transfer. A retry after a network error,
-  a 5xx or `CONCURRENT_MODIFICATION` reuses the key, so the server answers with the original result
-  (`200` + `Idempotent-Replayed`). Editing the form or a successful transfer starts a new key.
-- **Expired token.** The client reads `exp` from the JWT (without verifying it: only the server can) and logs
-  out exactly at that moment; any `401` on an authenticated request also ends the session. The login page
-  then explains that the session has expired.
-- **Token in `localStorage`.** Survives a reload and keeps the backend stateless, but is readable by injected
-  scripts (XSS). The alternative, an `httpOnly` cookie, needs CSRF protection and a cookie-based backend flow.
-  Mitigations here: short-lived tokens (1 h), no third-party scripts, React escaping.
-- **Money is sent as a string** (`"120.50"`), validated with the same rule as the backend (up to 4 decimals),
-  so it never passes through a JS float on the way to the server.
-- **Dates are calendar days in the browser's time zone.** The UI sends `zone=<IANA id>`; the API computes day
-  boundaries in it.
-- **Filters in the URL** (History): reload, back button and shared links keep them.
-- **Abortable loading** (`useApi`): a newer request cancels the previous one, so a slow response cannot
-  overwrite fresher data.
-- **Charts** follow one-axis, thin-mark rules with the brand series colors (`--brand-2`, `--brand-3`), a legend
-  for two series, tooltips and a table view; they skip animation when the OS asks for reduced motion.
-  Recharts is lazy-loaded with the Analytics page (~110 kB gzip), so other pages load without it.
-- **One dark brand theme** defined as CSS variables in `src/styles/tokens.css` (no UI library, no Tailwind).
-  Poppins is bundled locally with `@fontsource/poppins` (latin subset), no Google Fonts request. The red-orange
-  brand gradient is used only for primary buttons, the logo, the active menu item and decor; errors are always an
-  icon plus text, and debit/credit amounts differ by sign (`−` / `+`), not only by color. Text pairs pass WCAG AA
-  (lowest: `--danger` on cards, 4.9:1).
-- **Motion.** Cascades, card slide-in, page fade + 8 px, sheet and toast entries, card tilt/glare/flip, shimmer
-  and the success check: transform and opacity only. All of it is off with `prefers-reduced-motion` or
-  `html.no-motion` (`?motion=off` before the `#`, or `localStorage esep.motion=off`); Playwright runs with
-  `reducedMotion: 'reduce'`. `motion` is loaded with `LazyMotion` + `domAnimation`.
-- **Money on screen.** Balances are shown exactly as the API sent them; the count-up only animates the text and
-  always ends on the exact formatted value. Sums (30-day spending) use integer units of 0.0001 with `BigInt`
-  (`lib/decimal.ts`), never float addition. Balances in different currencies are never added together.
-- **Top up.** esep-api has no self-service deposit (deposits are an admin operation), so "Top up" shows the
-  account number to share and copy instead of inventing a payment flow.
-- **No state library.** Server data is loaded per page; there is little shared client state (only the session),
-  so React context is enough.
+## Финансовый контракт
 
-### Independent microservices through local Gateway
+Передавайте десятичные строки, например `"12.3456"`. [decimal.ts](src/lib/decimal.ts) использует целые единицы 1/10000 и BigInt. В текстовых подсказках остаётся исходная сумма. Приближённые координаты графиков не используются для расчёта денег. Для старого числового формата требуется поддержка исходной лексемы в JSON.parse.
 
-For the isolated platform, use `.env.platform.example` as `.env.local`, then
-`npm ci && npm run dev -- --host localhost --port 5173 --strictPort`.
-The Gateway is localhost18080; Keycloak remains localhost8180. No credentials
-belong in frontend environment variables. See
-[verified integration and rollback](docs/architecture/PHASE_D_GATEWAY_INTEGRATION.md).
-Production hosting remains an explicit deployment action.
+Перед POST /api/transfers форма сохраняет реквизиты и Idempotency-Key в [sessionStorage](src/lib/pendingTransfer.ts) для API и профиля. Если ответ не получен, откройте Transfer и выберите Check transfer status. GET /api/transactions/by-key читает только операцию автора. 204 означает неопределённость. Повтор возможен с прежними реквизитами и ключом. Подтверждение сверяет две проводки. История, остатки и аналитика запрашиваются заново. Доставка событий может занять время.
+
+Другие маршруты — GET /api/auth/me, GET и POST /api/accounts, POST /api/accounts/{id}/close, GET /api/transactions, /api/notifications и /api/analytics/*. В API см. `services/ledger-service/contracts/ledger-api.openapi.json` и `postman/esep-showcase.postman_collection.json`.
+
+## Локальный запуск
+
+Для согласованной пары исходников нужны Docker Desktop с Compose v2, Python 3, Node.js 24 и npm. В примере каталоги называются esep-api-audit и esep-web-audit. Для уже созданного стенда достаточно команды resume.
+
+```sh
+npm ci
+npx playwright install chromium
+cd ../esep-api-audit
+python3 scripts/demo.py up --web ../esep-web-audit
+```
+
+Откройте [витрину](http://localhost:28081/). Для существующего профиля нажмите Sign in → Continue to sign in. Для нового выберите Get started. Проверьте No accounts yet и Open account. Для перевода войдите как alice и укажите номер активного KZT-счёта bob из вывода seed. Откройте History, колокольчик и Analytics. Порядок шагов и условия восстановления описаны в [OIDC_LOCAL.md](OIDC_LOCAL.md).
+
+Образ Web собирает статические файлы и отдаёт их через [Nginx](infrastructure/nginx.conf). Параметры VITE_* доступны браузеру. Никогда не записывайте туда секреты. Сборка для старого монолита и GitHub Pages отличается от витрины с OIDC.
+
+## Проверки и эксплуатация
+
+```sh
+npm run check
+npm audit --audit-level=high
+```
+
+В режиме --artifacts стенд читает dist. Запускайте локальную пересборку такой витрины с теми же публичными параметрами или используйте отдельный каталог вывода. Oxlint, Vitest, tsc и Vite проверяют клиент. Из API запускаются два браузерных сценария по [инструкции](OIDC_LOCAL.md). Более тяжёлый platform.spec.ts проверяет перевод с потерей ответа после реального commit. У сценария legacy smoke.spec.ts другой сервер.
+
+В локальном аудите прошли 44 теста Vitest, вход Alice и самостоятельная регистрация с открытием первого счёта в Chromium. На том же M1 в тесте API k6 до включения регистрации получено 100 переводов за 30,20 с, p95 HTTP 503,20 мс. Это характеристика заданного профиля нагрузки API. Скорость отрисовки браузера здесь не измерялась.
+
+Для диагностики сопоставляйте HTTP-статус и correlation ID с журналом Gateway, счётчиками Ledger, возрастом outbox и задержкой потребителя. Grafana, Loki и Jaeger разворачиваются в отдельном профиле API. В обращение о проблеме не включайте токены и URL с параметрами авторизации.
+
+## Ограничения и план
+
+Вкладка хранит один незавершённый перевод на профиль. При закрытии вкладки нужна сверка с историей. Серверная выписка, локализация RU/KK/EN, UI оператора и обработка лимитов потребуют отдельных контрактов. Ближайшие проверки интерфейса — Safari, Android, клавиатура и экранные дикторы.
