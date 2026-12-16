@@ -10,7 +10,7 @@ export type EntryDirection = 'DEBIT' | 'CREDIT'
 export type Period = 'DAY' | 'WEEK' | 'MONTH'
 
 export interface TokenResponse { accessToken: string; tokenType: string; expiresIn: number }
-export interface UserResponse { id: number; email: string; role: Role; createdAt: string }
+export interface UserResponse { id: number; displayName?: string; email: string; role: Role; createdAt: string }
 
 export interface Account {
   id: number

@@ -1,3 +1,4 @@
+import { tr, useLanguage } from './lib/i18n'
 import { domAnimation, LazyMotion } from 'motion/react'
 import { lazy, Suspense, useCallback, useMemo, useState } from 'react'
 import { Route, Routes, useLocation, type Location } from 'react-router'
@@ -7,6 +8,7 @@ import { RequireAuth } from './auth/RequireAuth'
 import { Layout } from './components/Layout'
 import { Toaster } from './components/Toaster'
 import { DataVersionContext } from './lib/dataVersion'
+import { AdminPage } from './pages/AdminPage'
 import { AccountsPage } from './pages/AccountsPage'
 import { HistoryPage } from './pages/HistoryPage'
 import { IntroPage } from './pages/IntroPage'
@@ -21,6 +23,7 @@ const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage').then(m => ({ de
 const ACCOUNTS = { pathname: '/accounts', search: '', hash: '', state: null, key: 'accounts' } as Location
 
 export default function App() {
+  useLanguage()
   const location = useLocation()
   const [version, setVersion] = useState(0)
   const bump = useCallback(() => setVersion(v => v + 1), [])
@@ -39,9 +42,10 @@ export default function App() {
             <Route path="/login" element={oidcEnabled ? <OidcLoginPage /> : <LoginPage />} />
             <Route path="/register" element={oidcEnabled ? <OidcLoginPage /> : <RegisterPage />} />
             <Route element={<RequireAuth><Layout /></RequireAuth>}>
+              <Route path="/admin" element={<AdminPage />} />
               <Route path="/accounts" element={<AccountsPage />} />
               <Route path="/history" element={<HistoryPage />} />
-              <Route path="/analytics" element={<Suspense fallback={<p className="spinner">Loading charts…</p>}><AnalyticsPage /></Suspense>} />
+              <Route path="/analytics" element={<Suspense fallback={<p className="spinner">{tr("Loading charts…")}</p>}><AnalyticsPage /></Suspense>} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>
           </Routes>

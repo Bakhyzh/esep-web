@@ -1,3 +1,4 @@
+import { useLanguage } from './i18n'
 import { toUnits, unitsToDecimal } from './decimal'
 import type { Decimal } from '../api/types'
 import { useEffectEvent, useLayoutEffect, useRef } from 'react'
@@ -48,6 +49,7 @@ export function useCountUp<T extends HTMLElement>(value: number, format: (value:
 
 /** Interpolate only the animation progress as a float, keep the amount in exact units. */
 export function useBalance<T extends HTMLElement>(value: Decimal, format: (value: Decimal) => string) {
+  const lang = useLanguage()
   const ref = useRef<T>(null)
   const shown = useRef(0n)
   const show = useEffectEvent((units: bigint) => format(unitsToDecimal(units)))
@@ -68,6 +70,6 @@ export function useBalance<T extends HTMLElement>(value: Decimal, format: (value
     }
     tick(motionDisabled() || from === target ? start + DURATION : start)
     return () => cancelAnimationFrame(frame)
-  }, [value])
+  }, [value, lang])
   return ref
 }

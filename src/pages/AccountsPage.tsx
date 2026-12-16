@@ -1,3 +1,4 @@
+import { tr, localize } from '../lib/i18n'
 import { pendingState } from '../lib/pendingTransfer'
 import { RefreshCw } from 'lucide-react'
 import { m } from 'motion/react'
@@ -14,14 +15,14 @@ import { useDataVersion } from '../lib/dataVersion'
 import { errorMessage } from '../lib/errors'
 import { cascade, useMotionDisabled } from '../lib/motion'
 import { useApi } from '../lib/useApi'
-import { NewAccountSheet, OpenAccountForm, TopUpSheet } from './dashboard/AccountSheets'
+import { NewAccountSheet, OpenAccountForm, AccountDetailsSheet } from './dashboard/AccountSheets'
 import { BalanceHero } from './dashboard/BalanceHero'
 import { CardCarousel } from './dashboard/CardCarousel'
 import { QuickActions } from './dashboard/QuickActions'
 import { RecentOperations } from './dashboard/RecentOperations'
 import { SpendingPanel } from './dashboard/SpendingPanel'
 
-type SheetState = { kind: 'new' } | { kind: 'topup'; account: Account } | null
+type SheetState = { kind: 'new' } | { kind: 'details'; account: Account } | null
 
 const order = (currency: string) => (CURRENCIES.indexOf(currency) + 1 || 99)
 
@@ -64,15 +65,16 @@ export function AccountsPage() {
   }
 
   async function create(newCurrency: string) {
-    if (await run(() => accountsApi.create(token, newCurrency), `${newCurrency} account opened`)) {
+    if (await run(() => accountsApi.create(token, newCurrency), localize(`${newCurrency} account opened`, `Открыт счёт в ${newCurrency}`))) {
       setSheet(null)
       setCurrency(newCurrency)
     }
   }
 
   async function close(account: Account) {
-    if (window.confirm(`Close account #${account.id} (${account.currency})? This cannot be undone.`)) {
-      await run(() => accountsApi.close(token, account.id), `Account #${account.id} closed`)
+    if (window.confirm(localize(`Close account #${account.id} (${account.currency})? This cannot be undone.`,
+        `Закрыть счёт №${account.id} (${account.currency})? Отменить закрытие нельзя.`))) {
+      await run(() => accountsApi.close(token, account.id), localize(`Account #${account.id} closed`, `Счёт №${account.id} закрыт`))
     }
   }
 
@@ -81,7 +83,7 @@ export function AccountsPage() {
   const reveal = { variants: cascade.item }
   const showCarousel = list.length > 0 && !accounts.error
   const refresh = (
-    <button type="button" className="icon-button" aria-label="Refresh" onClick={accounts.reload} disabled={accounts.loading}>
+    <button type="button" className="icon-button" aria-label={tr("Refresh")} onClick={accounts.reload} disabled={accounts.loading}>
       <RefreshCw />
     </button>
   )
@@ -89,8 +91,8 @@ export function AccountsPage() {
   return (
     <m.div className="dashboard" variants={cascade.container} initial={noMotion ? false : 'hidden'} animate="show">
       <div className="dash-main">
-        {pending && <Alert kind="info" title="Transfer awaiting confirmation">
-          <button className="secondary" onClick={() => transfer()}>Check transfer status</button>
+        {pending && <Alert kind="info" title={tr("Transfer awaiting confirmation")}>
+          <button className="secondary" onClick={() => transfer()}>{tr("Check transfer status")}</button>
         </Alert>}
         <m.div {...reveal}>
           {accounts.loading && !accounts.data
@@ -99,7 +101,7 @@ export function AccountsPage() {
         </m.div>
 
         <m.section {...reveal} aria-labelledby="accounts-title">
-          {!showCarousel && <SectionHead id="accounts-title" title="Accounts">{refresh}</SectionHead>}
+          {!showCarousel && <SectionHead id="accounts-title" title={tr("Accounts")}>{refresh}</SectionHead>}
           {actionError !== null && sheet === null && <Alert kind="error">{errorMessage(actionError)}</Alert>}
           {accounts.loading && !accounts.data ? (
             <div className="carousel skeleton-row">{[0, 1, 2].map(i => <Skeleton key={i} className="card" />)}</div>
@@ -108,19 +110,19 @@ export function AccountsPage() {
           ) : list.length === 0 ? (
             <div className="empty-state">
               <EmptyIllustration />
-              <p className="empty-title">No accounts yet</p>
-              <p className="secondary">Open your first account to receive and send money.</p>
+              <p className="empty-title">{tr("No accounts yet")}</p>
+              <p className="secondary">{tr("Choose a currency and select Open account. KZT is already selected.")}</p>
               <OpenAccountForm busy={busy} error={null} onCreate={create} />
             </div>
           ) : (
             <CardCarousel accounts={list} busy={busy} tools={refresh} onNew={() => { setActionError(null); setSheet({ kind: 'new' }) }}
-                          onTopUp={account => setSheet({ kind: 'topup', account })} onTransfer={transfer} onClose={close} />
+                          onDetails={account => setSheet({ kind: 'details', account })} onTransfer={transfer} onClose={close} />
           )}
         </m.section>
 
         {selected && (
           <m.div {...reveal}>
-            <QuickActions onTopUp={() => setSheet({ kind: 'topup', account: selected })} />
+            <QuickActions accountId={selected.id} onDetails={() => setSheet({ kind: 'details', account: selected })} />
           </m.div>
         )}
 
@@ -128,15 +130,15 @@ export function AccountsPage() {
       </div>
 
       {currency && (
-        <m.aside {...reveal} className="dash-aside" aria-label={`Spending in ${currency}`}>
-          <SpendingPanel currency={currency} />
+        <m.aside {...reveal} className="dash-aside" aria-label={localize('Spending in ', 'Расходы в ') + currency}>
+          <SpendingPanel key={currency} currency={currency} />
         </m.aside>
       )}
 
       {sheet?.kind === 'new' && (
         <NewAccountSheet busy={busy} error={actionError} onCreate={create} onClose={() => { setSheet(null); setActionError(null) }} />
       )}
-      {sheet?.kind === 'topup' && <TopUpSheet account={sheet.account} onClose={() => setSheet(null)} />}
+      {sheet?.kind === 'details' && <AccountDetailsSheet account={sheet.account} onClose={() => setSheet(null)} />}
     </m.div>
   )
 }

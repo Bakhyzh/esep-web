@@ -1,3 +1,5 @@
+import { OperationLink } from '../../components/OperationLink'
+import { tr, localize } from '../../lib/i18n'
 import { ChevronRight } from 'lucide-react'
 import { Link } from 'react-router'
 import { analyticsApi } from '../../api/esep'
@@ -22,25 +24,25 @@ export function SpendingPanel({ currency }: { currency: string }) {
   return (
     <>
       <section className="panel" aria-labelledby="spend-title">
-        <SectionHead id="spend-title" title={`Spent in ${DAYS} days`} />
+        <SectionHead id="spend-title" title={localize(`Spent in ${DAYS} days`, `Расходы за ${DAYS} дней`) + ' · ' + currency} />
         {daily.error ? <ErrorState error={daily.error} onRetry={daily.reload} />
           : !daily.data ? <><Skeleton className="big" /><Skeleton className="spark" /></>
           : <Sparkline points={daily.data} currency={currency} />}
       </section>
       <section className="panel" aria-labelledby="top-title">
-        <SectionHead id="top-title" title="Top 3 transfers">
-          <Link to="/analytics" className="text-link" aria-label="Open analytics">Analytics<ChevronRight className="icon" aria-hidden="true" /></Link>
+        <SectionHead id="top-title" title={tr("Top 3 transfers") + " · " + currency}>
+          <Link to="/analytics" className="text-link" aria-label={tr("Open analytics")}>{tr("Analytics")}<ChevronRight className="icon" aria-hidden="true" /></Link>
         </SectionHead>
         {top.error ? <ErrorState error={top.error} onRetry={top.reload} />
           : !top.data ? <><Skeleton /><Skeleton /><Skeleton /></>
-          : top.data.length === 0 ? <p className="muted">No outgoing transfers in {DAYS} days.</p>
+          : top.data.length === 0 ? <p className="muted">{tr("No outgoing transfers in")} {DAYS} {tr("days.")}</p>
           : (
             <ol className="top-list">
               {top.data.map((t, index) => (
-                <li key={t.transactionId}>
+                <li className="operation-row" key={t.transactionId}>
                   <span className="top-rank" aria-hidden="true">{index + 1}</span>
                   <span className="op-text">
-                    <span className="op-title">To #{t.toAccountId}</span>
+                    <OperationLink id={t.transactionId} currency={currency}>{tr("To #")}{t.toAccountId}</OperationLink>
                     <span className="op-sub">{formatDateTime(t.createdAt)}</span>
                   </span>
                   <span className="op-amount">{formatMoney(t.amount, currency)}</span>
@@ -66,7 +68,7 @@ function Sparkline({ points, currency }: { points: MovingAveragePoint[]; currenc
     <>
       <p className="spend-total">{total}</p>
       <svg className={`sparkline ${max === 0 ? 'flat' : ''}`} viewBox="0 0 300 80" preserveAspectRatio="none" role="img"
-           aria-label={`Daily spending over the last ${DAYS} days, ${total} in total`}>
+           aria-label={localize(`Daily spending over the last ${DAYS} days, ${total} in total`, `Расходы по дням за ${DAYS} дней, всего ${total}`)}>
         <defs>
           <linearGradient id="spark-fill" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="var(--brand-2)" stopOpacity=".28" />
@@ -79,7 +81,7 @@ function Sparkline({ points, currency }: { points: MovingAveragePoint[]; currenc
                                 strokeLinejoin="round" strokeLinecap="round" />}
       </svg>
       {points.length > 0 && (
-        <div className="spark-axis"><span>{formatDay(points[0].day)}</span><span>Today</span></div>
+        <div className="spark-axis"><span>{formatDay(points[0].day)}</span><span>{tr("Today")}</span></div>
       )}
     </>
   )

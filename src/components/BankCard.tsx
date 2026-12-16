@@ -1,5 +1,6 @@
+import { tr, locale, localize } from '../lib/i18n'
 import { toUnits } from '../lib/decimal'
-import { ArrowUpRight, Plus, RotateCcw, X } from 'lucide-react'
+import { ArrowUpRight, Copy, RotateCcw, X } from 'lucide-react'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import type { Account } from '../api/types'
 import { cardTheme, currencySymbol, maskedNumber } from '../lib/cards'
@@ -7,14 +8,14 @@ import { formatMoney } from '../lib/format'
 import { motionDisabled } from '../lib/motion'
 import { useBalance } from '../lib/useCountUp'
 
-const formatDate = (iso: string) => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(iso))
+const formatDate = (iso: string) => new Intl.DateTimeFormat(locale(), { dateStyle: 'medium' }).format(new Date(iso))
 
 const canTilt = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches && !motionDisabled()
 
 interface BankCardProps {
   account: Account
   busy: boolean
-  onTopUp: (account: Account) => void
+  onDetails: (account: Account) => void
   onTransfer: (account: Account) => void
   onClose: (account: Account) => void
 }
@@ -24,7 +25,7 @@ interface BankCardProps {
  * Click (or Enter) flips it to the back with details and actions. With a mouse the card tilts after the
  * cursor (±8°) and a glare follows it; all of that is transform/opacity only and is off for reduced motion.
  */
-export function BankCard({ account, busy, onTopUp, onTransfer, onClose }: BankCardProps) {
+export function BankCard({ account, busy, onDetails, onTransfer, onClose }: BankCardProps) {
   const [flipped, setFlipped] = useState(false)
   const userFlipped = useRef(false)
   const tilt = useRef<HTMLDivElement>(null)
@@ -86,36 +87,36 @@ export function BankCard({ account, busy, onTopUp, onTransfer, onClose }: BankCa
                   inert={flipped} onClick={() => flip(true)}>
             <span className="card-glare" aria-hidden="true" />
             <div className="meta">
-              <span>Account #{account.id}</span>
+              <span>{tr("Account #")}{account.id}</span>
               <span className="currency-chip" aria-hidden="true">{currencySymbol(account.currency)}</span>
             </div>
             <div className="balance" data-long={money(account.balance).length > 16} title={money(account.balance)} ref={balance} />
             <div className="card-foot">
               <span className="card-number">{maskedNumber(account.id)}</span>
-              <span className="card-status">{account.status}</span>
+              <span className="card-status">{closed ? localize('Closed', 'Закрыт') : tr("Active")}</span>
             </div>
-            {closed && <span className="closed-band" aria-hidden="true">CLOSED</span>}
-            <span className="visually-hidden">Show account details</span>
+            {closed && <span className="closed-band" aria-hidden="true">{localize('CLOSED', 'ЗАКРЫТ')}</span>}
+            <span className="visually-hidden">{tr("Show account details")}</span>
           </button>
 
           <div className="card-face card-back" inert={!flipped}>
             <div className="back-head">
-              <h3>Account #{account.id}</h3>
-              <button ref={backFirst} type="button" className="icon-button" aria-label="Show card front" onClick={() => flip(false)}>
+              <h3>{tr("Account #")}{account.id}</h3>
+              <button ref={backFirst} type="button" className="icon-button" aria-label={tr("Show card front")} onClick={() => flip(false)}>
                 <RotateCcw />
               </button>
             </div>
             <dl className="card-details">
-              <div><dt>Account ID</dt><dd>{account.id}</dd></div>
-              <div><dt>Currency</dt><dd>{account.currency}</dd></div>
-              <div><dt>Opened</dt><dd>{formatDate(account.createdAt)}</dd></div>
+              <div><dt>{tr("Account ID")}</dt><dd>{account.id}</dd></div>
+              <div><dt>{tr("Currency")}</dt><dd>{account.currency}</dd></div>
+              <div><dt>{tr("Opened")}</dt><dd>{formatDate(account.createdAt)}</dd></div>
             </dl>
             <div className="card-actions">
-              <button type="button" disabled={closed} onClick={() => onTopUp(account)}><Plus aria-hidden="true" />Top up</button>
-              <button type="button" disabled={closed} onClick={() => onTransfer(account)}><ArrowUpRight aria-hidden="true" />Transfer</button>
-              <button type="button" aria-label="Close account" disabled={!canClose || busy} onClick={() => onClose(account)}
-                      title={canClose ? 'Close account' : 'Only an active account with a zero balance can be closed'}>
-                <X aria-hidden="true" />Close
+              <button type="button" disabled={closed} onClick={() => onDetails(account)}><Copy aria-hidden="true" />{tr("Account details")}</button>
+              <button type="button" disabled={closed} onClick={() => onTransfer(account)}><ArrowUpRight aria-hidden="true" />{tr("Transfer")}</button>
+              <button type="button" aria-label={tr("Close account")} disabled={!canClose || busy} onClick={() => onClose(account)}
+                      title={canClose ? tr("Close account") : tr("Only an active account with a zero balance can be closed")}>
+                <X aria-hidden="true" />{tr("Close")}
               </button>
             </div>
           </div>

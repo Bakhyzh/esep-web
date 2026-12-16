@@ -1,4 +1,6 @@
+import { tr } from '../../lib/i18n'
 import { useState } from 'react'
+import { profileName } from '../../lib/profile'
 import type { Account } from '../../api/types'
 import { useAuth } from '../../auth/useAuth'
 import { formatMoney } from '../../lib/format'
@@ -6,15 +8,9 @@ import { useBalance } from '../../lib/useCountUp'
 import { CurrencyPills } from './CurrencyPicker'
 
 function greeting(hour: number): string {
-  if (hour >= 5 && hour < 12) return 'Good morning'
-  if (hour >= 12 && hour < 18) return 'Good afternoon'
-  return 'Good evening'
-}
-
-/** "alice.smith@esep.dev" -> "Alice" */
-function firstName(email: string): string {
-  const name = email.split('@')[0].split(/[._-]/)[0]
-  return name ? name[0].toUpperCase() + name.slice(1) : ''
+  if (hour >= 5 && hour < 12) return tr("Good morning")
+  if (hour >= 12 && hour < 18) return tr("Good afternoon")
+  return tr("Good evening")
 }
 
 interface BalanceHeroProps {
@@ -33,22 +29,23 @@ interface BalanceHeroProps {
  */
 export function BalanceHero({ currencies, currency, account, onCurrency, loaded }: BalanceHeroProps) {
   const { user } = useAuth()
-  const name = user ? firstName(user.email) : ''
-  const [hello] = useState(() => greeting(new Date().getHours()))
+  const name = user ? profileName(user) : ''
+  const [hour] = useState(() => new Date().getHours())
+  const hello = greeting(hour)
   return (
     <section className="hero" aria-labelledby="greeting">
       <h1 id="greeting">{hello}{name && `, ${name}`}</h1>
       {account ? (
         <>
           <div className="hero-balance">
-            <span className="hero-label">Total balance</span>
+            <span className="hero-label">{tr("Total balance")} · {currency}</span>
             {/* remount per currency: the count-up starts from zero for each one */}
             <HeroAmount key={currency} account={account} />
           </div>
-          {currencies.length > 1 && <CurrencyPills label="Balance currency" options={currencies} value={currency} onChange={onCurrency} />}
+          {currencies.length > 1 && <CurrencyPills label={tr("Balance currency")} options={currencies} value={currency} onChange={onCurrency} />}
         </>
       ) : loaded && (
-        <p className="hero-label">Open an account to start receiving and sending money.</p>
+        <p className="hero-label">{tr("Open an account to start receiving and sending money.")}</p>
       )}
     </section>
   )

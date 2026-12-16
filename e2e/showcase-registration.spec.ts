@@ -19,7 +19,10 @@ async function profile(page: Page) {
 
 async function logout(page: Page) {
   await page.getByRole('button', { name: 'Profile menu' }).click()
-  await expect(page.getByText('Personal account', { exact: true })).toBeVisible()
+  await expect(page.locator('#profile-panel')).toContainText('Personal account · ID')
+  await expect(page.locator('.profile-name')).toContainText('Dana')
+  await expect(page.locator('.profile-email')).toHaveText('Demo inbox')
+  await expect(page.locator('#profile-panel')).not.toContainText('@demo.esep.invalid')
   await page.getByRole('button', { name: 'Sign out' }).click()
   await expect(page.getByRole('link', { name: 'I have an account' })).toBeVisible({ timeout: 15_000 })
 }
@@ -59,6 +62,8 @@ test('self-registration, real email verification, fresh PKCE login and first acc
   await page.goto('/#/register')
   await expect(page.locator('#kc-register-form')).toBeVisible({ timeout: 15_000 })
   expect(new URL(page.url()).origin).toBe(issuer)
+  await expect(page.locator('html')).toHaveAttribute('lang', /^en/)
+  await expect(page.getByText(/will arrive in the built-in test inbox/)).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible()
   await expect(page.locator('#email')).toHaveAttribute('readonly', '')
   await page.locator('#username').fill(username)
@@ -75,6 +80,15 @@ test('self-registration, real email verification, fresh PKCE login and first acc
   await page.locator('#kc-submit').click()
   const original = await first
   await expect(page.getByText('No accounts yet', { exact: true })).toBeVisible({ timeout: 35_000 })
+  const created = page.waitForResponse(r => r.url() === edge + '/api/accounts' && r.request().method() === 'POST')
+  await page.getByRole('button', { name: 'Open account', exact: true }).click()
+  const response = await created
+  expect(response.status()).toBe(201)
+  const account = await response.json()
+  expect(account.id).toBeGreaterThan(0)
+  expect(account).toMatchObject({ userId: original.id, currency: 'KZT', status: 'ACTIVE', type: 'USER', balance: '0.0000' })
+  await expect(page.locator('.bank-card')).toHaveCount(1)
+  await expect(page.locator('.bank-card').first()).toContainText('#' + account.id)
   await logout(page)
 
   // Force a second interactive login. No admin, SQL, fixture grants or mocked requests.
@@ -90,19 +104,11 @@ test('self-registration, real email verification, fresh PKCE login and first acc
   const current = await second
   expect(current.id).toBe(original.id)
   expect(current.email === original.email).toBe(true)
-  await expect(page.getByText('No accounts yet', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Profile menu' }).click()
-  await expect(page.locator('#profile-panel .profile-email')).toHaveText(current.email)
-  await page.getByRole('button', { name: 'Profile menu' }).click()
-  const created = page.waitForResponse(r => r.url() === edge + '/api/accounts' && r.request().method() === 'POST')
-  await page.getByRole('button', { name: 'Open account', exact: true }).click()
-  const response = await created
-  expect(response.status()).toBe(201)
-  const account = await response.json()
-  expect(account.id).toBeGreaterThan(0)
-  expect(account).toMatchObject({ userId: current.id, currency: 'KZT', status: 'ACTIVE', type: 'USER', balance: '0.0000' })
   await expect(page.locator('.bank-card')).toHaveCount(1)
-  await expect(page.locator('.bank-card').first()).toContainText('#' + account.id)
+  await expect(page.locator('.bank-card')).toContainText('#' + account.id)
+  await expect(page.locator('.bank-card')).toContainText('KZT')
+  await expect(page.locator('#greeting')).toContainText('Dana')
+  await expect(page.getByRole('link', { name: 'Administration' })).toHaveCount(0)
   expect(challenges.size).toBeGreaterThanOrEqual(2)
   expect(await Promise.all(grants)).toEqual([true, true])
   expect(issues).toEqual([])

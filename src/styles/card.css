@@ -94,18 +94,7 @@ button.card-front:focus-visible { outline: 2px solid var(--text); outline-offset
 .card-actions button:hover:not(:disabled) { filter: none; background: var(--bg-hover); }
 .card-actions svg { width: 16px; height: 16px; }
 
-/* "+ New account" as the last card */
-button.new-card {
-  width: var(--card-w, 300px); aspect-ratio: 1.586; height: auto; border-radius: var(--card-radius);
-  display: grid; place-content: center; justify-items: center; gap: 10px;
-  background: transparent; color: var(--text-muted); font-weight: 500;
-  border: 1.5px dashed color-mix(in srgb, var(--text-subtle) 55%, transparent);
-}
-button.new-card:hover:not(:disabled) { filter: none; color: var(--text); background: var(--bg-elevated); border-color: var(--text-subtle); }
-.new-card-icon { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--border); }
-.new-card-icon svg { width: 20px; height: 20px; }
-
-/* mini cards: transfer source picker and the top-up sheet */
+/* mini cards: transfer source picker and the account details sheet */
 .mini-card {
   position: relative; display: grid; gap: 2px; padding: 14px 16px; border-radius: 16px; overflow: hidden;
   background: var(--card-bg); color: var(--card-ink);

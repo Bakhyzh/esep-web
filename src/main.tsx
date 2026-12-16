@@ -1,3 +1,4 @@
+import { tr } from './lib/i18n'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { HashRouter } from 'react-router'
@@ -5,7 +6,7 @@ import App from './App.tsx'
 import { initializeOidc, oidcEnabled } from './auth/oidc'
 import { OidcAuthProvider } from './auth/OidcAuthProvider'
 import { AuthProvider } from './auth/AuthProvider.tsx'
-// latin subset only: the UI is in English, other glyphs (e.g. ₸) fall back to system-ui
+// Poppins for Latin characters, local system fonts for Cyrillic and ₸.
 import '@fontsource/poppins/latin-400.css'
 import '@fontsource/poppins/latin-500.css'
 import '@fontsource/poppins/latin-600.css'
@@ -36,7 +37,7 @@ createRoot(document.getElementById('root')!).render(
       </SelectedAuthProvider>
     </HashRouter>
   </StrictMode> : <main role="alert">
-    <p>Cannot connect to sign in. Please try again.</p>
-    <button onClick={() => location.reload()}>Retry</button>
+    <p>{tr("Cannot connect to sign in. Please try again.")}</p>
+    <button onClick={() => location.reload()}>{tr("Retry")}</button>
   </main>,
 )

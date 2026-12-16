@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { m } from 'motion/react'
 import { useRef, type ReactNode } from 'react'
@@ -10,7 +11,7 @@ interface CardCarouselProps {
   accounts: Account[]
   busy: boolean
   onNew: () => void
-  onTopUp: (account: Account) => void
+  onDetails: (account: Account) => void
   onTransfer: (account: Account) => void
   onClose: (account: Account) => void
   /** extra header buttons (Refresh) */
@@ -30,12 +31,15 @@ export function CardCarousel({ accounts, busy, onNew, tools, ...actions }: CardC
 
   return (
     <div className="carousel-wrap">
-      <SectionHead id="accounts-title" title="Accounts">
+      <SectionHead id="accounts-title" title={tr("Accounts")}>
         <div className="head-tools">
+          <button type="button" className="new-account-action" onClick={onNew}>
+            <Plus aria-hidden="true" />{tr("New account")}
+          </button>
           {tools}
           <div className="carousel-arrows">
-            <button type="button" className="icon-button" aria-label="Scroll accounts left" onClick={() => scroll(-1)}><ChevronLeft /></button>
-            <button type="button" className="icon-button" aria-label="Scroll accounts right" onClick={() => scroll(1)}><ChevronRight /></button>
+            <button type="button" className="icon-button" aria-label={tr("Scroll accounts left")} onClick={() => scroll(-1)}><ChevronLeft /></button>
+            <button type="button" className="icon-button" aria-label={tr("Scroll accounts right")} onClick={() => scroll(1)}><ChevronRight /></button>
           </div>
         </div>
       </SectionHead>
@@ -46,12 +50,6 @@ export function CardCarousel({ accounts, busy, onNew, tools, ...actions }: CardC
             <BankCard account={account} busy={busy} {...actions} />
           </m.div>
         ))}
-        <m.div className="carousel-item" variants={cascade.item}>
-          <button type="button" className="new-card" onClick={onNew}>
-            <span className="new-card-icon" aria-hidden="true"><Plus /></span>
-            New account
-          </button>
-        </m.div>
       </m.div>
     </div>
   )

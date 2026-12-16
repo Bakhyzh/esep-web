@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n'
 import { CircleAlert, RefreshCw } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { errorMessage } from '../lib/errors'
@@ -8,7 +9,7 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry: () => 
     <div className="state error-state" role="alert">
       <CircleAlert className="state-icon" aria-hidden="true" />
       <p>{errorMessage(error)}</p>
-      <button type="button" className="secondary" onClick={onRetry}><RefreshCw className="icon" aria-hidden="true" />Retry</button>
+      <button type="button" className="secondary" onClick={onRetry}><RefreshCw className="icon" aria-hidden="true" />{tr("Retry")}</button>
     </div>
   )
 }

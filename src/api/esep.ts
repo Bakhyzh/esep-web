@@ -41,6 +41,9 @@ function validAccount(account: Account) {
 }
 
 export const accountsApi = {
+  get: (token: string, id: number) =>
+    request<Account>(`/api/accounts/${id}`, { token, signal: AbortSignal.timeout(15_000) })
+      .then(checked<Account>(a => validAccount(a) && a.id === id && ['USER', 'SYSTEM'].includes(a.type))),
   list: (token: string, signal?: AbortSignal) => request<Account[]>('/api/accounts', { token, signal }).then(listOf(validAccount)),
   create: (token: string, currency: string) =>
     request<Account>('/api/accounts', { method: 'POST', token, body: { currency } }).then(checked(validAccount)),
@@ -88,7 +91,50 @@ export const transfersApi = {
 
 export interface HistoryQuery { accountId?: number; from?: string; to?: string; page: number; size: number }
 
+// Currency comes from the account or report. Ledger returns two postings for each book transfer.
+function balanced(tx: Transaction) {
+  if (!(tx?.id > 0) || !['TRANSFER', 'DEPOSIT', 'WITHDRAWAL'].includes(tx.type) ||
+      tx.status !== 'COMPLETED' || !validTime(tx.createdAt) ||
+      !Array.isArray(tx.entries) || tx.entries.length !== 2) return false
+  const debit = tx.entries.find(e => e?.direction === 'DEBIT')
+  const credit = tx.entries.find(e => e?.direction === 'CREDIT')
+  return !!debit && !!credit && debit.accountId > 0 && credit.accountId > 0 &&
+    debit.accountId !== credit.accountId && isDecimal(debit.amount) && isDecimal(credit.amount) &&
+    toUnits(debit.amount) > 0n && toUnits(debit.amount) === toUnits(credit.amount)
+}
+
+export interface DepositDraft { accountId: number; amount: string; currency: string; key: string }
+
+export function verifiedDeposit(tx: Transaction, draft: DepositDraft, status: number) {
+  if (!balanced(tx) || tx.type !== 'DEPOSIT' || !tx.entries.some(e =>
+    e.direction === 'CREDIT' && e.accountId === draft.accountId && toUnits(e.amount) === toUnits(draft.amount))) {
+    throw invalidResponse(status)
+  }
+  return tx
+}
+
+export const depositsApi = {
+  submit: async (token: string, draft: DepositDraft) => {
+    const { data, status } = await request<Transaction>('/api/deposits', {
+      method: 'POST', token, signal: AbortSignal.timeout(20_000),
+      body: { accountId: draft.accountId, amount: draft.amount },
+      headers: { 'Idempotency-Key': draft.key },
+    })
+    return verifiedDeposit(data, draft, status)
+  },
+  lookup: async (token: string, draft: DepositDraft) => {
+    const { data, status } = await request<Transaction | null>('/api/transactions/by-key', {
+      token, signal: AbortSignal.timeout(15_000), allowNoContent: true,
+      headers: { 'Idempotency-Key': draft.key },
+    })
+    return data === null ? null : verifiedDeposit(data, draft, status)
+  },
+}
+
 export const historyApi = {
+  details: (token: string, id: number, signal: AbortSignal) =>
+    request<Transaction>(`/api/transactions/${id}`, { token, signal })
+      .then(checked<Transaction>(tx => balanced(tx) && tx.id === id)),
   list: (token: string, q: HistoryQuery, signal?: AbortSignal) =>
     request<Page<Operation>>('/api/transactions', {
       token, signal, query: { ...q, zone: BROWSER_ZONE },

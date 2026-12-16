@@ -1,3 +1,4 @@
+import { tr, localize } from '../lib/i18n'
 import { clearPending, pendingState, savePending, type PendingTransfer } from '../lib/pendingTransfer'
 import { ChevronLeft } from 'lucide-react'
 import { m } from 'motion/react'
@@ -23,9 +24,9 @@ const newKey = () => crypto.randomUUID()
 
 type Step = 'source' | 'recipient' | 'amount' | 'confirm' | 'done'
 const STEPS: Step[] = ['source', 'recipient', 'amount', 'confirm']
-const TITLES: Record<Step, string> = {
-  source: 'From which account', recipient: 'Recipient', amount: 'How much to send', confirm: 'Confirm transfer', done: 'Transfer',
-}
+const titles = (): Record<Step, string> => ({
+  source: tr("From which account"), recipient: tr("Recipient"), amount: tr("How much to send"), confirm: tr("Confirm transfer"), done: tr("Transfer"),
+})
 
 interface Completed { transfer: TransferResult; from: Account; toId: string; amount: string }
 
@@ -41,7 +42,7 @@ const isAccountNumber = (value: string) =>
  */
 export function TransferPage() {
   const { user } = useAuth()
-  if (!user) return <p role="status">Waiting for your profile…</p>
+  if (!user) return <p role="status">{tr("Waiting for your profile…")}</p>
   return <TransferForm key={user.id} userId={user.id} />
 }
 
@@ -71,7 +72,7 @@ function TransferForm({ userId }: { userId: number }) {
   const active = useMemo(() => (accounts.data ?? []).filter(a => a.status === 'ACTIVE'), [accounts.data])
   const from = completed?.from ?? (pending
     ? accounts.data?.find(a => a.id === pending.fromAccountId && a.userId === userId)
-    : active.find(a => String(a.id) === fromId) ?? active[0])
+    : fromId ? active.find(a => String(a.id) === fromId) : active[0])
   const apiError = error instanceof ApiError ? error : null
 
   function edit(setter: (value: string) => void) {
@@ -82,9 +83,9 @@ function TransferForm({ userId }: { userId: number }) {
     }
   }
 
-  const toError = (touched.recipient && !isAccountNumber(toId) ? 'Enter the recipient account number' : null)
-    ?? apiError?.fieldErrors.toAccountId
-  const amountError = (touched.amount ? validateAmount(amount) : null) ?? apiError?.fieldErrors.amount
+  const toError = (touched.recipient && !isAccountNumber(toId) ? tr("Enter the recipient account number") : null)
+    ?? (apiError?.fieldErrors.toAccountId ? tr("Enter the recipient account number") : undefined)
+  const amountError = (touched.amount ? validateAmount(amount) : null) ?? (apiError?.fieldErrors.amount ? tr("Enter a positive amount with up to 4 decimals.") : undefined)
 
   function close() {
     if (sending.current) return
@@ -176,27 +177,27 @@ function TransferForm({ userId }: { userId: number }) {
 
   const index = STEPS.indexOf(step)
   const back = !busy && !pending && index > 0 && step !== 'done'
-    ? <button type="button" className="icon-button" aria-label="Back" onClick={() => setStep(STEPS[index - 1])}><ChevronLeft /></button>
+    ? <button type="button" className="icon-button" aria-label={tr("Back")} onClick={() => setStep(STEPS[index - 1])}><ChevronLeft /></button>
     : null
 
   return (
-    <Sheet title={TITLES[step]} closeLabel="Close transfer" onClose={close} leading={back}>
+    <Sheet title={titles()[step]} closeLabel={tr("Close transfer")} onClose={close} leading={back}>
       {step !== 'done' && (
-        <div className="steps" aria-label={`Step ${index + 1} of ${STEPS.length}`}>
-          <span className="steps-text">Step {index + 1} of {STEPS.length}</span>
+        <div className="steps" aria-label={`${tr("Step")} ${index + 1} ${tr("of")} ${STEPS.length}`}>
+          <span className="steps-text">{tr("Step")} {index + 1} {tr("of")} {STEPS.length}</span>
           <span className="steps-bar" aria-hidden="true"><span style={{ transform: `scaleX(${(index + 1) / STEPS.length})` }} /></span>
         </div>
       )}
 
       {blocked && step !== 'done' ? (
-        <Alert kind="error">Cannot safely save or read the transfer. Check your history before starting another transfer.</Alert>
+        <Alert kind="error">{tr("Cannot safely save or read the transfer. Check your history before starting another transfer.")}</Alert>
       ) : accounts.loading && !accounts.data ? <div className="sheet-skeleton"><Skeleton className="mini" /><Skeleton className="mini" /></div>
         : accounts.error ? <ErrorState error={accounts.error} onRetry={accounts.reload} />
-        : pending && !from ? <Alert kind="error">The original account is unavailable. Check your history.</Alert>
+        : (pending || fromId) && !from ? <Alert kind="error">{tr("The original account is unavailable. Check your history.")}</Alert>
         : !from ? (
           <div className="state">
-            <p>You need an account first.</p>
-            <Link to="/accounts" className="button-link">Open an account</Link>
+            <p>{tr("You need an account first.")}</p>
+            <Link to="/accounts" className="button-link">{tr("Open an account")}</Link>
           </div>
         ) : (
           <m.form key={step} className="step" onSubmit={next} noValidate
@@ -204,7 +205,7 @@ function TransferForm({ userId }: { userId: number }) {
                   transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}>
             {step === 'source' && (
               <fieldset className="source-list">
-                <legend className="visually-hidden">From account</legend>
+                <legend className="visually-hidden">{tr("From account")}</legend>
                 {active.map(account => (
                   <label key={account.id} className="mini-card selectable" data-theme={cardTheme(account.currency)}>
                     <input type="radio" name="from" value={account.id} checked={account.id === from.id}
@@ -217,39 +218,39 @@ function TransferForm({ userId }: { userId: number }) {
             )}
 
             {step === 'recipient' && (
-              <Field label="To account number" error={toError}
-                     hint={`The number the recipient shared with you; the account must be in ${from.currency}.`}>
-                <input inputMode="numeric" autoComplete="off" placeholder="e.g. 6" autoFocus value={toId}
+              <Field label={tr("To account number")} error={toError}
+                     hint={localize('Use the recipient’s account number in ', 'Укажите номер счёта получателя в ') + from.currency}>
+                <input inputMode="numeric" autoComplete="off" placeholder={tr("e.g. 6")} autoFocus value={toId}
                        onChange={e => edit(setToId)(e.target.value)} />
               </Field>
             )}
 
             {step === 'amount' && (
               <AmountInput currency={from.currency} value={amount} error={amountError}
-                           hint={`Available ${formatMoney(from.balance, from.currency)} · up to 4 decimals`}
+                           hint={localize('Available ', 'Доступно ') + formatMoney(from.balance, from.currency) + localize(' · up to 4 decimals', ' · до 4 знаков после запятой')}
                            onChange={edit(setAmount)} />
             )}
 
             {step === 'confirm' && (
               <>
                 <div className="confirm-amount">
-                  <span className="hero-label">You send</span>
+                  <span className="hero-label">{tr("You send")}</span>
                   <strong>{formatMoney(amount.trim() as `${number}`, from.currency)}</strong>
                 </div>
                 <dl className="summary">
-                  <div><dt>From</dt><dd>{maskedNumber(from.id)} · #{from.id}</dd></div>
-                  <div><dt>To</dt><dd>Account #{toId.trim()}</dd></div>
-                  <div><dt>Idempotency key</dt><dd><code>{idempotencyKey.slice(0, 8)}…</code></dd></div>
+                  <div><dt>{localize('From', 'Счёт списания')}</dt><dd>{from.currency} · #{from.id}</dd></div>
+                  <div><dt>{localize('To', 'Получатель')}</dt><dd>{tr("Account #")}{toId.trim()}</dd></div>
+                  <div><dt>{tr("Idempotency key")}</dt><dd><code>{idempotencyKey.slice(0, 8)}…</code></dd></div>
                 </dl>
                 {pending && !busy && (
                   <Alert kind="info">
-                    {checking ? 'Checking the original transfer…' : 'No confirmed result yet. Retry only this exact transfer or check its status again.'}
+                    {checking ? tr("Checking the original transfer…") : tr("No confirmed result yet. Retry only this exact transfer or check its status again.")}
                   </Alert>
                 )}
                 {apiError && !apiError.fieldErrors.toAccountId && !apiError.fieldErrors.amount && (
-                  <Alert kind="error" title={apiError.isRetryable ? 'The transfer may not have gone through' : undefined}>
+                  <Alert kind="error" title={apiError.isRetryable ? tr("The transfer may not have gone through") : undefined}>
                     {errorMessage(apiError)}
-                    {apiError.isRetryable && ' Retrying is safe: it will not send the money twice.'}
+                    {apiError.isRetryable && ' ' + tr("Retrying is safe: it will not send the money twice.")}
                   </Alert>
                 )}
                 {error !== null && !apiError && <Alert kind="error">{errorMessage(error)}</Alert>}
@@ -259,12 +260,12 @@ function TransferForm({ userId }: { userId: number }) {
             {step === 'done' && completed && (
               <div className="transfer-success">
                 <SuccessMark />
-                <h3>{completed.transfer.replayed ? 'Already processed' : 'Transfer completed'}</h3>
+                <h3>{completed.transfer.replayed ? tr("Already processed") : tr("Transfer completed")}</h3>
                 <p className="success-amount">{formatMoney(completed.amount as `${number}`, completed.from.currency)}</p>
                 <p className="secondary">
                   {completed.transfer.replayed
-                    ? 'This transfer had already been completed earlier; money was not moved twice.'
-                    : `To account #${completed.toId} · transaction #${completed.transfer.transaction.id}`}
+                    ? tr("This transfer had already been completed earlier; money was not moved twice.")
+                    : localize('To account #', 'На счёт №') + completed.toId + localize(' · transaction #', ' · операция №') + completed.transfer.transaction.id}
                 </p>
               </div>
             )}
@@ -272,21 +273,21 @@ function TransferForm({ userId }: { userId: number }) {
             <div className="step-actions">
               {step === 'done' ? (
                 <>
-                  <button type="button" disabled={blocked} className="secondary" onClick={restart}>New transfer</button>
-                  <button type="button" onClick={close}>Done</button>
+                  <button type="button" disabled={blocked} className="secondary" onClick={restart}>{tr("New transfer")}</button>
+                  <button type="button" onClick={close}>{tr("Done")}</button>
                 </>
               ) : step === 'confirm' ? (
                 <>
                   {pending && !busy && (
                     <button type="button" className="secondary" disabled={checking}
-                            onClick={() => { setChecking(true); setError(null) }}>Check status</button>
+                            onClick={() => { setChecking(true); setError(null) }}>{tr("Check status")}</button>
                   )}
                   <button type="submit" disabled={busy || checking || apiError?.code === 'IDEMPOTENCY_KEY_REUSED'}>
-                    {busy ? 'Sending…' : pending || apiError?.isRetryable ? 'Try again' : 'Send'}
+                    {busy ? tr("Sending…") : pending || apiError?.isRetryable ? tr("Try again") : tr("Send")}
                   </button>
                 </>
               ) : (
-                <button type="submit">Continue</button>
+                <button type="submit">{tr("Continue")}</button>
               )}
             </div>
           </m.form>
@@ -315,7 +316,7 @@ function AmountInput({ currency, value, error, hint, onChange }: AmountInputProp
     let seen = 0
     let position = 0
     while (position < element.value.length && seen < caret.current) {
-      if (/[\d.]/.test(element.value[position])) seen++
+      if (/[\d.,]/.test(element.value[position])) seen++
       position++
     }
     element.setSelectionRange(position, position)
@@ -324,7 +325,7 @@ function AmountInput({ currency, value, error, hint, onChange }: AmountInputProp
 
   return (
     <div className="amount-field">
-      <Field label={`Amount, ${currency}`} error={error ?? undefined} hint={hint}>
+      <Field label={tr('Amount') + ', ' + currency} error={error ?? undefined} hint={hint}>
         <input ref={input} className="amount-input" inputMode="decimal" autoComplete="off" placeholder="0" autoFocus
                value={groupDigits(value)}
                onChange={e => {

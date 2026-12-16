@@ -1,3 +1,5 @@
+import { OperationLink } from '../components/OperationLink'
+import { tr, localize } from '../lib/i18n'
 import { average, sumAmounts, toUnits } from '../lib/decimal'
 import type { Decimal } from '../api/types'
 import { useDataVersion } from '../lib/dataVersion'
@@ -28,58 +30,58 @@ export function AnalyticsPage() {
 
   const [refreshVersion, setRefreshVersion] = useState(0)
   const [chosenCurrency, setCurrency] = useState('')
-  const currency = chosenCurrency || currencies[0] || ''
+  const currency = chosenCurrency || (currencies.includes('KZT') ? 'KZT' : currencies[0]) || ''
   const [from, setFrom] = useState(daysAgo(29))
   const [to, setTo] = useState(daysAgo(0))
   const [period, setPeriod] = useState<Period>('DAY')
   const rangeInvalid = from > to
 
   if (accounts.loading && !accounts.data) {
-    return <p className="spinner">Loading…</p>
+    return <p className="spinner">{tr("Loading…")}</p>
   }
   if (accounts.error) {
     return <Alert kind="error">{errorMessage(accounts.error)}</Alert>
   }
   if (!currency) {
-    return <div className="empty">Open an account to see analytics.</div>
+    return <div className="empty">{tr("Open an account to see analytics.")}</div>
   }
 
   return (
     <>
       <div className="page-head">
         <div>
-          <h1>Analytics</h1>
-          <p>Where your money went: outgoing transfers in one currency. Recent transfers may take a moment to appear.</p>
+          <h1>{tr("Analytics")}</h1>
+          <p>{tr("Where your money went: outgoing transfers in one currency. Recent transfers may take a moment to appear.")}</p>
         </div>
-        <button type="button" className="secondary" onClick={() => setRefreshVersion(n => n + 1)}>Refresh reports</button>
+        <button type="button" className="secondary" onClick={() => setRefreshVersion(n => n + 1)}>{tr("Refresh reports")}</button>
       </div>
 
       <section className="card">
-        <div className="row" role="group" aria-label="Report filters">
-          <Field label="Currency">
+        <div className="row" role="group" aria-label={tr("Report filters")}>
+          <Field label={tr("Currency")}>
             <select value={currency} onChange={e => setCurrency(e.target.value)}>
               {currencies.map(c => <option key={c}>{c}</option>)}
             </select>
           </Field>
-          <Field label="From" error={rangeInvalid ? '“From” is after “To”' : undefined}>
+          <Field label={tr("From")} error={rangeInvalid ? tr("“From” is after “To”") : undefined}>
             <input type="date" value={from} max={to} onChange={e => setFrom(e.target.value)} />
           </Field>
-          <Field label="To">
+          <Field label={tr("To")}>
             <input type="date" value={to} min={from} onChange={e => setTo(e.target.value)} />
           </Field>
-          <div className="presets" role="group" aria-label="Quick ranges">
+          <div className="presets" role="group" aria-label={tr("Quick ranges")}>
             {PRESETS.map(days => (
               <button key={days} type="button" className="secondary"
                       onClick={() => { setFrom(daysAgo(days - 1)); setTo(daysAgo(0)) }}>
-                {days} days
+                {days} {tr("days")}
               </button>
             ))}
           </div>
         </div>
       </section>
 
-      {rangeInvalid ? <Alert kind="error">Choose a start date before the end date.</Alert> : (
-        <Reports key={refreshVersion} token={token} currency={currency} from={from} to={to} period={period} onPeriod={setPeriod} />
+      {rangeInvalid ? <Alert kind="error">{tr("Choose a start date before the end date.")}</Alert> : (
+        <Reports key={currency + refreshVersion} token={token} currency={currency} from={from} to={to} period={period} onPeriod={setPeriod} />
       )}
     </>
   )
@@ -103,6 +105,7 @@ function Reports({ token, currency, from, to, period, onPeriod }: ReportsProps) 
   const top = useApi(s => analyticsApi.top(token, query, 10, s), [token, version, currency, from, to])
   const monthly = useApi(s => analyticsApi.monthly(token, currency, 6, s), [token, version, currency])
 
+  const interval = localize(`${MOVING_WINDOW}-day average`, `среднее за ${MOVING_WINDOW} дней`)
   const money = (value: Decimal) => formatMoney(value, currency)
   const total = sumAmounts((spending.data ?? []).map(p => p.total))
   const operations = (spending.data ?? []).reduce((sum, p) => sum + p.operations, 0)
@@ -112,24 +115,24 @@ function Reports({ token, currency, from, to, period, onPeriod }: ReportsProps) 
   return (
     <>
       <div className="stats">
-        <Stat label="Spent" value={spending.data ? money(total) : '…'} />
-        <Stat label="Outgoing transfers" value={spending.data ? String(operations) : '…'} />
-        <Stat label="Average transfer" value={spending.data ? (operations ? money(average(total, operations)) : '—') : '…'} />
+        <Stat label={tr("Spent")} value={spending.data ? money(total) : '…'} />
+        <Stat label={tr("Outgoing transfers")} value={spending.data ? String(operations) : '…'} />
+        <Stat label={tr("Average transfer")} value={spending.data ? (operations ? money(average(total, operations)) : '—') : '…'} />
       </div>
 
       <section className="card" aria-labelledby="spending-title">
         <div className="card-head">
-          <h2 id="spending-title">Spending by {period.toLowerCase()}</h2>
-          <div className="presets" role="group" aria-label="Group by">
+          <h2 id="spending-title">{localize('Spending by ' + period.toLowerCase(), { DAY: 'Расходы по дням', WEEK: 'Расходы по неделям', MONTH: 'Расходы по месяцам' }[period])} · {currency}</h2>
+          <div className="presets" role="group" aria-label={tr("Group by")}>
             {(['DAY', 'WEEK', 'MONTH'] as Period[]).map(p => (
               <button key={p} type="button" className={p === period ? '' : 'secondary'} aria-pressed={p === period}
-                      onClick={() => onPeriod(p)}>{p[0] + p.slice(1).toLowerCase()}</button>
+                      onClick={() => onPeriod(p)}>{localize(p[0] + p.slice(1).toLowerCase(), { DAY: 'День', WEEK: 'Неделя', MONTH: 'Месяц' }[p])}</button>
             ))}
           </div>
         </div>
         {spending.error ? <Alert kind="error">{errorMessage(spending.error)}</Alert>
-          : !spending.data ? <p className="spinner">Loading…</p>
-          : spending.data.length === 0 ? <div className="empty">No spending in this period.</div>
+          : !spending.data ? <p className="spinner">{tr("Loading…")}</p>
+          : spending.data.length === 0 ? <div className="empty">{tr("No spending in this period.")}</div>
           : (
             <>
               <div className="chart">
@@ -140,16 +143,16 @@ function Reports({ token, currency, from, to, period, onPeriod }: ReportsProps) 
                     <YAxis tickFormatter={formatNumber} width={64} {...axis} />
                     <Tooltip cursor={{ fill: colors.grid, opacity: 0.6 }}
                              content={props => <ChartTooltip {...props} formatLabel={periodLabel} formatValue={money} />} />
-                    <Bar dataKey="plotTotal" name="Spent" fill={colors.series1} radius={[4, 4, 0, 0]} maxBarSize={32}
+                    <Bar dataKey="plotTotal" name={tr("Spent")} fill={colors.series1} radius={[4, 4, 0, 0]} maxBarSize={32}
                          isAnimationActive={colors.animate} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
               <details>
-                <summary>Show as table</summary>
+                <summary>{tr("Show as table")}</summary>
                 <div className="table-wrap">
                   <table>
-                    <thead><tr><th scope="col">Period</th><th scope="col" className="num">Spent</th><th scope="col" className="num">Transfers</th></tr></thead>
+                    <thead><tr><th scope="col">{tr("Period")}</th><th scope="col" className="num">{tr("Spent")}</th><th scope="col" className="num">{tr("Transfers")}</th></tr></thead>
                     <tbody>
                       {spending.data.map(p => (
                         <tr key={p.periodStart}><td>{periodLabel(p.periodStart)}</td><td className="num">{money(p.total)}</td><td className="num">{p.operations}</td></tr>
@@ -164,14 +167,14 @@ function Reports({ token, currency, from, to, period, onPeriod }: ReportsProps) 
 
       <section className="card" aria-labelledby="daily-title">
         <div className="card-head">
-          <h2 id="daily-title">Daily spending and {MOVING_WINDOW}-day average</h2>
+          <h2 id="daily-title">{localize('Daily spending and ', 'Расходы по дням и ')}{interval} · {currency}</h2>
           <div className="legend" aria-hidden="true">
-            <span><i className="swatch" style={{ background: colors.series1 }} />Daily total</span>
-            <span><i className="swatch" style={{ background: colors.series2 }} />{MOVING_WINDOW}-day average</span>
+            <span><i className="swatch" style={{ background: colors.series1 }} />{tr("Daily total")}</span>
+            <span><i className="swatch" style={{ background: colors.series2 }} />{interval}</span>
           </div>
         </div>
         {daily.error ? <Alert kind="error">{errorMessage(daily.error)}</Alert>
-          : !daily.data ? <p className="spinner">Loading…</p>
+          : !daily.data ? <p className="spinner">{tr("Loading…")}</p>
           : (
             <div className="chart">
               <ResponsiveContainer>
@@ -181,32 +184,32 @@ function Reports({ token, currency, from, to, period, onPeriod }: ReportsProps) 
                   <YAxis tickFormatter={formatNumber} width={64} {...axis} />
                   <Tooltip cursor={{ stroke: colors.muted, strokeDasharray: '3 3' }}
                            content={props => <ChartTooltip {...props} formatLabel={d => formatDay(d, true)} formatValue={money} />} />
-                  <Bar dataKey="plotTotal" name="Daily total" fill={colors.series1} radius={[4, 4, 0, 0]} maxBarSize={20}
+                  <Bar dataKey="plotTotal" name={tr("Daily total")} fill={colors.series1} radius={[4, 4, 0, 0]} maxBarSize={20}
                        isAnimationActive={colors.animate} />
-                  <Line dataKey="plotMean" name={`${MOVING_WINDOW}-day average`} stroke={colors.series2}
+                  <Line dataKey="plotMean" name={interval} stroke={colors.series2}
                         strokeWidth={2} dot={false} activeDot={{ r: 4, stroke: colors.surface, strokeWidth: 2 }} type="monotone"
                         isAnimationActive={colors.animate} />
                 </ComposedChart>
               </ResponsiveContainer>
             </div>
           )}
-        <p className="muted">Days without transfers count as zero, so the average reflects calendar days.</p>
+        <p className="muted">{tr("Days without transfers count as zero, so the average reflects calendar days.")}</p>
       </section>
 
       <div className="grid-2">
         <section className="card" aria-labelledby="top-title">
-          <h2 id="top-title">Largest transfers</h2>
+          <h2 id="top-title">{tr("Largest transfers")} · {currency}</h2>
           {top.error ? <Alert kind="error">{errorMessage(top.error)}</Alert>
-            : !top.data ? <p className="spinner">Loading…</p>
-            : top.data.length === 0 ? <div className="empty">No transfers in this period.</div>
+            : !top.data ? <p className="spinner">{tr("Loading…")}</p>
+            : top.data.length === 0 ? <div className="empty">{tr("No transfers in this period.")}</div>
             : (
               <div className="table-wrap">
                 <table>
-                  <thead><tr><th scope="col">#</th><th scope="col">To</th><th scope="col">Date</th><th scope="col" className="num">Amount</th></tr></thead>
+                  <thead><tr><th scope="col">#</th><th scope="col">{localize('To', 'Получатель')}</th><th scope="col">{tr("Date")}</th><th scope="col" className="num">{tr("Amount")}</th></tr></thead>
                   <tbody>
                     {top.data.map(t => (
-                      <tr key={t.transactionId}>
-                        <td>{t.rank}</td><td>#{t.toAccountId}</td><td>{formatDateTime(t.createdAt)}</td>
+                      <tr className="operation-row" key={t.transactionId}>
+                        <td>{t.rank}</td><td><OperationLink id={t.transactionId} currency={currency}>#{t.toAccountId}</OperationLink></td><td>{formatDateTime(t.createdAt)}</td>
                         <td className="num">{money(t.amount)}</td>
                       </tr>
                     ))}
@@ -217,13 +220,13 @@ function Reports({ token, currency, from, to, period, onPeriod }: ReportsProps) 
         </section>
 
         <section className="card" aria-labelledby="monthly-title">
-          <h2 id="monthly-title">Month over month</h2>
+          <h2 id="monthly-title">{tr("Month over month")} · {currency}</h2>
           {monthly.error ? <Alert kind="error">{errorMessage(monthly.error)}</Alert>
-            : !monthly.data ? <p className="spinner">Loading…</p>
+            : !monthly.data ? <p className="spinner">{tr("Loading…")}</p>
             : (
               <div className="table-wrap">
                 <table>
-                  <thead><tr><th scope="col">Month</th><th scope="col" className="num">Spent</th><th scope="col" className="num">Change</th></tr></thead>
+                  <thead><tr><th scope="col">{tr("Month")}</th><th scope="col" className="num">{tr("Spent")}</th><th scope="col" className="num">{tr("Change")}</th></tr></thead>
                   <tbody>
                     {monthly.data.map(m => (
                       <tr key={m.month}>

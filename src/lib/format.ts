@@ -1,7 +1,8 @@
+import { tr, locale, localize } from './i18n'
 /** `amount` may be an exact decimal string ("120.5000", see decimal.ts): Intl formats it without a float. */
 export function formatMoney(amount: number | `${number}`, currency: string): string {
   try {
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat(locale(), {
       style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 4,
     }).format(amount)
   } catch {
@@ -13,7 +14,7 @@ export function formatMoney(amount: number | `${number}`, currency: string): str
 export function groupDigits(raw: string): string {
   const [int, frac] = raw.split('.')
   const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, '\u2009')
-  return frac === undefined ? grouped : `${grouped}.${frac}`
+  return frac === undefined ? grouped : grouped + localize('.', ',') + frac
 }
 
 /** Typed text -> raw amount: digits and one ".", a "," also counts as the decimal point. */
@@ -24,24 +25,24 @@ export function cleanAmount(typed: string): string {
 }
 
 export function formatNumber(value: number | import("../api/types").Decimal): string {
-  return new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value)
+  return new Intl.NumberFormat(locale(), { maximumFractionDigits: 2 }).format(value)
 }
 
 export function formatDateTime(iso: string): string {
-  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso))
+  return new Intl.DateTimeFormat(locale(), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso))
 }
 
 /** "2026-10-09" (a calendar day from the API) -> "Oct 9", without time zone shifts. */
 export function formatDay(day: string, withYear = false): string {
   const [y, m, d] = day.split('-').map(Number)
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat(locale(), {
     month: 'short', day: 'numeric', year: withYear ? 'numeric' : undefined,
   }).format(new Date(y, m - 1, d))
 }
 
 export function formatMonth(month: string): string {
   const [y, m] = month.split('-').map(Number)
-  return new Intl.DateTimeFormat(undefined, { month: 'short', year: 'numeric' }).format(new Date(y, m - 1, 1))
+  return new Intl.DateTimeFormat(locale(), { month: 'short', year: 'numeric' }).format(new Date(y, m - 1, 1))
 }
 
 /** Local calendar day as yyyy-MM-dd, n days ago. */
@@ -56,13 +57,13 @@ export function daysAgo(n: number): string {
 export function validateAmount(raw: string): string | null {
   const value = raw.trim()
   if (!value) {
-    return 'Enter an amount'
+    return tr("Enter an amount")
   }
   if (!/^\d{1,15}(\.\d{1,4})?$/.test(value)) {
-    return 'Use digits with up to 4 decimals, e.g. 1500.50'
+    return tr("Use digits with up to 4 decimals, e.g. 1500.50")
   }
   if (!/[1-9]/.test(value)) {
-    return 'Amount must be greater than zero'
+    return tr("Amount must be greater than zero")
   }
   return null
 }

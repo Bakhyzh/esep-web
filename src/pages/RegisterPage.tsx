@@ -1,3 +1,5 @@
+import { LanguageSwitch } from '../components/LanguageSwitch'
+import { tr, localize } from '../lib/i18n'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ApiError } from '../api/client'
@@ -16,8 +18,8 @@ export function RegisterPage() {
   const [busy, setBusy] = useState(false)
 
   const localErrors: Record<string, string> = {}
-  if (password && password.length < 8) localErrors.password = 'At least 8 characters'
-  if (confirm && confirm !== password) localErrors.confirm = 'Passwords do not match'
+  if (password && password.length < 8) localErrors.password = tr("At least 8 characters")
+  if (confirm && confirm !== password) localErrors.confirm = tr("Passwords do not match")
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -38,24 +40,25 @@ export function RegisterPage() {
   return (
     <div className="auth-page">
       <div className="card auth-card">
+        <LanguageSwitch />
         <div className="brand"><Logo />Esep</div>
-        <h1>Create an account</h1>
+        <h1>{tr("Create an account")}</h1>
         {error !== null && <Alert kind="error">{errorMessage(error)}</Alert>}
         <form onSubmit={submit} noValidate>
-          <Field label="Email" error={serverErrors.email}>
+          <Field label={tr("Email")} error={serverErrors.email ? localize('Check the email address', 'Проверьте адрес почты') : undefined}>
             <input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} />
           </Field>
-          <Field label="Password" error={localErrors.password ?? serverErrors.password} hint="8 to 72 characters">
+          <Field label={tr("Password")} error={localErrors.password ?? (serverErrors.password ? localize('Check the password', 'Проверьте пароль') : undefined)} hint={tr("8 to 72 characters")}>
             <input type="password" autoComplete="new-password" required value={password}
                    onChange={e => setPassword(e.target.value)} />
           </Field>
-          <Field label="Repeat password" error={localErrors.confirm}>
+          <Field label={tr("Repeat password")} error={localErrors.confirm}>
             <input type="password" autoComplete="new-password" required value={confirm}
                    onChange={e => setConfirm(e.target.value)} />
           </Field>
-          <button type="submit" disabled={!canSubmit}>{busy ? 'Creating…' : 'Create account'}</button>
+          <button type="submit" disabled={!canSubmit}>{busy ? tr("Creating…") : tr("Create account")}</button>
         </form>
-        <p className="secondary">Already registered? <Link to="/login">Sign in</Link></p>
+        <p className="secondary">{tr("Already registered?")} <Link to="/login">{tr("Sign in")}</Link></p>
       </div>
     </div>
   )
