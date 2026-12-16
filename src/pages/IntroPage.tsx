@@ -90,7 +90,7 @@ export function IntroPage() {
               {!token && <Link to="/login" className="button-link ghost big">{tr("I have an account")}</Link>}
             </m.div>
             <m.p className="intro-demo muted" variants={reveal}>
-              {demoRegistration ? tr("Create a demo profile with a private test inbox or sign in with an existing account.")
+              {demoRegistration ? tr("Choose a username and a test email. The confirmation link goes to the built-in test inbox.")
                 : tr("Use the private credentials supplied by your demo operator.")}
             </m.p>
           </m.div>

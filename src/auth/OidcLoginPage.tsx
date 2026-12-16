@@ -38,7 +38,7 @@ export function OidcLoginPage() {
         void login('', '').catch(() => setFailed(true))
       }}>{tr("Continue to sign in")}</button>
       {failed && <p role="alert">{tr('Cannot connect to sign in. Please try again.')}</p>}
-      {demoRegistration && <p className="muted">{localize('Registration uses a built-in test inbox. Confirm your email in this tab.', 'При регистрации подтверждение придёт во встроенный тестовый ящик. Оставайтесь в этой вкладке.')}</p>}
+      {demoRegistration && <p className="muted">{localize('Register with a separate username and test email. Confirm it in the built-in inbox in this tab.', 'Для регистрации укажите отдельно логин и вымышленную почту. Подтвердите адрес во встроенном ящике в этой вкладке.')}</p>}
       {demoRegistration ? <p>{tr("New to Esep?")} <Link to="/register">{tr("Create account")}</Link></p>
         : <p>{tr("For account activation, contact your ESEP operator.")}</p>}
       {keycloak.authenticated && <p>{tr("Your account may need identity verification.")}</p>}

@@ -155,7 +155,7 @@ export const messages = {
   "always adds up.": "на счету.",
   "Open dashboard": "К счетам",
   "I have an account": "У меня есть профиль",
-  "Create a demo profile with a private test inbox or sign in with an existing account.": "При регистрации подтверждение придёт во встроенный тестовый ящик. Личная почта не нужна.",
+  "Choose a username and a test email. The confirmation link goes to the built-in test inbox.": "Укажите логин и вымышленную почту. Подтверждение придёт во встроенный тестовый ящик.",
   "Use the private credentials supplied by your demo operator.": "Используйте данные для входа, полученные от оператора.",
   "currencies": "валюты",
   "ledger entries per transfer": "проводки на перевод",
