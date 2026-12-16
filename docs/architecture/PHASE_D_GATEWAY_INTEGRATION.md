@@ -1,3 +1,5 @@
+> Исторический отчёт по отдельному профилю. Для текущей демонстрации см. [запуск](../../README.md) и [OIDC](../../OIDC_LOCAL.md).
+
 # Local Gateway integration
 
 The real frontend was audited at a135211 and updated in an isolated worktree.

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 const API = process.env.E2E_API_URL ?? 'http://localhost:8081'
-const SHOTS = process.env.E2E_SCREENSHOTS ? 'docs/screenshots' : null
+const SHOTS = process.env.E2E_SCREENSHOTS ? 'test-results/legacy-screenshots' : null
 const PASSWORD = 'password123'
 
 /** Full-page screenshots at desktop (1280 px) and phone (390 px) width; only with E2E_SCREENSHOTS set. */

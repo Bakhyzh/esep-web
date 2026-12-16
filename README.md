@@ -2,7 +2,11 @@
 
 Веб-клиент [финансовой платформы ESEP](https://github.com/Bakhyzh/esep-api). Персональный проект демонстрирует путь от входа до подтверждённых проводок и отчёта. Используются синтетические деньги. Реальных карт, платежей и валютного обмена нет.
 
-[Вход и регистрация](OIDC_LOCAL.md) · [Повтор перевода](src/pages/TransferPage.tsx) · [Проверка в браузере](e2e/platform.spec.ts)
+[Гид по ESEP](https://github.com/Bakhyzh/esep-api/tree/main/docs/interview-preparation) · [Вход и регистрация](OIDC_LOCAL.md) · [Повтор перевода](src/pages/TransferPage.tsx) · [Проверка в браузере](e2e/platform.spec.ts)
+
+## Показ руководителю за две минуты
+
+Откройте [вход через Keycloak](http://localhost:28081/#/login) → Continue to sign in → alice. Покажите KZT и USD в Accounts. Переведите 1.2500 KZT со своего KZT-счёта на KZT-счёт bob. Сравните новый остаток в Accounts, строку History, сообщение под колокольчиком и расходы в Analytics → Refresh reports. Номера счетов выводит сценарий подготовки. [Самостоятельная регистрация](http://localhost:28081/#/register) доступна в отдельной чистой вкладке. Адрес почты тестовый, вручную назначать роль не нужно.
 
 ## Возможности
 
@@ -49,13 +53,15 @@ flowchart LR
 
 ## Локальный запуск
 
-Для согласованной пары исходников нужны Docker Desktop с Compose v2, Python 3, Node.js 24 и npm. В примере каталоги называются esep-api-audit и esep-web-audit. Для уже созданного стенда достаточно команды resume.
+Для согласованной пары исходников нужны Docker Desktop с Compose v2, Python 3, Node.js 24 и npm. В примере каталоги называются esep-api и esep-web. Для уже созданного стенда из esep-api достаточно команды `python3 scripts/demo.py resume`. Локальные адреса Web и Keycloak — 28081 и 28180. Инструкции ранних этапов в docs/architecture сохраняют отдельные конфигурации разработки.
 
 ```sh
+# Для новой локальной установки из каталога с двумя репозиториями
+cd esep-web
 npm ci
 npx playwright install chromium
-cd ../esep-api-audit
-python3 scripts/demo.py up --web ../esep-web-audit
+cd ../esep-api
+python3 scripts/demo.py up --web ../esep-web
 ```
 
 Откройте [витрину](http://localhost:28081/). Для существующего профиля нажмите Sign in → Continue to sign in. Для нового выберите Get started. Проверьте No accounts yet и Open account. Для перевода войдите как alice и укажите номер активного KZT-счёта bob из вывода seed. Откройте History, колокольчик и Analytics. Порядок шагов и условия восстановления описаны в [OIDC_LOCAL.md](OIDC_LOCAL.md).

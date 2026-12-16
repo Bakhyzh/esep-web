@@ -1,3 +1,5 @@
+> Исторический отчёт по отдельному профилю. Для текущей демонстрации см. [запуск](../../README.md) и [OIDC](../../OIDC_LOCAL.md).
+
 # Edge-hosted local frontend
 
 The independent frontend image builds with Node24 and runs pinned nginx1.30.6 as

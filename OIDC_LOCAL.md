@@ -24,8 +24,8 @@ Dockerfile принимает публичные VITE_API_URL, VITE_OIDC_URL, VI
 В каталоге Web установите зависимости через `npm ci`, затем `npx playwright install chromium`. Из соседнего каталога API запустите последовательно
 
 ```sh
-python3 scripts/demo.py ui --web ../esep-web-audit
-python3 scripts/demo.py signup-test --web ../esep-web-audit
+python3 scripts/demo.py ui --web ../esep-web
+python3 scripts/demo.py signup-test --web ../esep-web
 ```
 
 [Сценарий Alice](e2e/showcase.spec.ts) проверяет параметры кода, профиль, счета и интерфейс. [Сценарий регистрации](e2e/showcase-registration.spec.ts) создаёт нового синтетического пользователя, проверяет подтверждение email и единственную клиентскую роль, выполняет выход и повторный вход и открывает первый счёт. В нём нет административной выдачи роли. Сценарий сохраняет тестовую запись и счёт на витрине. Оба отключают снимки форм, видео и trace.
